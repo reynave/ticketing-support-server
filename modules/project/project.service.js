@@ -220,6 +220,9 @@ async function insertTemplateTickets(connection, template, projectId, actorId) {
 
             const submitDateTime =  normalizeDateTime(new Date());
             const targetCompletionDate = normalizeDate(item.targetCompletionDate || item.actualCompletionDate || item.submitDate || new Date(), 'targetCompletionDate');
+            const targetCompletationDateTime = normalizeDateTime(
+                item.targetCompletationDateTime || item.targetCompletionDate || item.submitDate || new Date()
+            );
             const actualCompletionDate = normalizeDate(item.actualCompletionDate || item.targetCompletionDate || item.submitDate || new Date(), 'actualCompletionDate');
             const ticketId = await buildTemplateTicketId(source.ticketTypeId);
 
@@ -230,14 +233,15 @@ async function insertTemplateTickets(connection, template, projectId, actorId) {
                     crNoRef, issueNo, title, description, projectId, submitBy,
                     submitDate, deadlineDateTime, targetCompletionDate, assignTo,
                     taskSolution, actualCompletionDate, ticketStatusId, rating, ratesBy,
-                    ticketEstimationCost, presence, inputDate, inputBy, updateDate, updateBy
+                    ticketEstimationCost, presence, inputDate, inputBy, updateDate, updateBy,
+                    targetCompletationDateTime
                 )
                 VALUES (
                     ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?,
                     ?, ?, ?, ?, ?,
-                    ?, 1, NOW(), ?, NOW(), ?
+                    ?, 1, NOW(), ?, NOW(), ?, ?
                 )
                 `,
                 [
@@ -264,6 +268,7 @@ async function insertTemplateTickets(connection, template, projectId, actorId) {
                     toNumberOrDefault(item.ticketEstimationCost, 0),
                     String(actorId),
                     String(actorId),
+                    targetCompletationDateTime,
                 ]
             );
         }
@@ -887,6 +892,9 @@ async function updateProject(id, payload, actorId = '1') {
 
             for (const draft of drafts) {
                 const ticketId = await runningNumber('task');
+                const targetCompletationDateTime = draft.targetCompletationDateTime
+                    || draft.targetCompletionDate
+                    || draft.submitDate;
 
                 await connection.execute(
                     `
@@ -895,9 +903,10 @@ async function updateProject(id, payload, actorId = '1') {
                         crNoRef, issueNo, title, description,
                         targetCompletionDate, projectId, submitBy, submitDate,
                         assignTo, actualCompletionDate, ticketStatusId,
-                        sorting, projectSorting, presence, inputDate, inputBy, updateDate, updateBy
+                        sorting, projectSorting, presence, inputDate, inputBy, updateDate, updateBy,
+                        targetCompletationDateTime
                     )
-                    VALUES (?, 1, ?, 0, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 1, NOW(), ?, NOW(), ?)
+                    VALUES (?, 1, ?, 0, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 1, NOW(), ?, NOW(), ?, ?)
                     `,
                     [
                         ticketId,
@@ -915,6 +924,7 @@ async function updateProject(id, payload, actorId = '1') {
                         Number(draft.projectSorting ?? 999),
                         String(actorId),
                         String(actorId),
+                        targetCompletationDateTime,
                     ]
                 );
 
@@ -1218,6 +1228,7 @@ async function draftTaskList(filters = {}) {
 
     const q = `
       SELECT d.id, d.title, d.projectId, d.submitDate, d.targetCompletionDate,
+        d.targetCompletationDateTime,
         d.ticketStatusId, d.ticketCategoryId, d.rating, d.projectSorting,
         tt.name AS ticketTypeName,
         ts.name AS ticketStatusName,
@@ -1304,6 +1315,9 @@ async function createProjectDraftTask(projectId, payload, actorId) {
     const description = String(payload.description || '').trim();
     const submitDate = normalizeDateTime(payload.submitDate || new Date());
     const targetCompletionDate = normalizeDateTime(payload.targetCompletionDate || new Date());
+    const targetCompletationDateTime = normalizeDateTime(
+        payload.targetCompletationDateTime || payload.targetCompletionDate || payload.submitDate || new Date()
+    );
     const actualCompletionDate = payload.actualCompletionDate
         ? normalizeDateTime(payload.actualCompletionDate)
         : targetCompletionDate;
@@ -1317,9 +1331,9 @@ async function createProjectDraftTask(projectId, payload, actorId) {
             submitBy, submitDate, targetCompletionDate, assignTo,
             actualCompletionDate, ticketStatusId, ticketCategoryId,
             presence, inputDate, inputBy, updateDate, updateBy,
-            productChildId
+            productChildId, targetCompletationDateTime
         )
-        VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, NOW(), ?, NOW(), ?, ?)
+        VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, NOW(), ?, NOW(), ?, ?, ?)
         `,
         [
             id,
@@ -1336,6 +1350,7 @@ async function createProjectDraftTask(projectId, payload, actorId) {
             String(actorId || ''),
             String(actorId || ''),
             String(payload.productChildId || ''),
+            targetCompletationDateTime,
         ]
     );
 
@@ -1410,6 +1425,15 @@ async function updateProjectDraftTask(id, payload, actorId) {
         if (targetCompletionDate) {
             fields.push('targetCompletionDate = ?');
             params.push(targetCompletionDate);
+        }
+    }
+
+    if (payload.targetCompletationDateTime) {
+        const targetCompletationDateTime = normalizeDateTime(payload.targetCompletationDateTime);
+
+        if (targetCompletationDateTime) {
+            fields.push('targetCompletationDateTime = ?');
+            params.push(targetCompletationDateTime);
         }
     }
 
@@ -1544,6 +1568,9 @@ async function createProjectTask(projectId, payload, actorId) {
   const description = String(payload.description || '').trim();
   const submitDate = normalizeDateTime(payload.submitDate || new Date());
   const targetCompletionDate = normalizeDateTime(payload.targetCompletionDate || new Date());
+  const targetCompletationDateTime = normalizeDateTime(
+    payload.targetCompletationDateTime || payload.targetCompletionDate || payload.submitDate || new Date()
+  );
   const actualCompletionDate = payload.actualCompletionDate
     ? normalizeDateTime(payload.actualCompletionDate)
     : targetCompletionDate;
@@ -1557,9 +1584,9 @@ async function createProjectTask(projectId, payload, actorId) {
       submitBy, submitDate, targetCompletionDate, assignTo,
       actualCompletionDate, ticketStatusId, ticketCategoryId,
       presence, inputDate, inputBy, updateDate, updateBy,
-      productChildId
+      productChildId, targetCompletationDateTime
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, NOW(), ?, NOW(), ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, NOW(), ?, NOW(), ?, ?, ?)
     `,
     [
       ticketId,
@@ -1577,6 +1604,7 @@ async function createProjectTask(projectId, payload, actorId) {
       String(actorId),
       String(actorId),
       String(payload.productChildId || ''),
+      targetCompletationDateTime,
     ]
   );
 
@@ -1732,9 +1760,9 @@ async function insertTemplateDraftTask(connection, targetTable, sourceTask, targ
             submitBy, submitDate, targetCompletionDate, assignTo,
             actualCompletionDate, ticketStatusId, ticketCategoryId,
             presence, inputDate, inputBy, updateDate, updateBy,
-            productChildId, sorting, projectSorting
+            productChildId, sorting, projectSorting, targetCompletationDateTime
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, ?, 0, ?, 1, NOW(), ?, NOW(), ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, ?, 0, ?, 1, NOW(), ?, NOW(), ?, ?, ?, ?, ?)
         `,
         [
             newId,
@@ -1753,6 +1781,7 @@ async function insertTemplateDraftTask(connection, targetTable, sourceTask, targ
             String(sourceTask.productChildId || ''),
             Number(sourceTask.sorting ?? 999),
             Number(sourceTask.projectSorting ?? 999),
+            sourceTask.targetCompletationDateTime || sourceTask.targetCompletionDate,
         ]
     );
 }

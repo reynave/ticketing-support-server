@@ -25,7 +25,8 @@ async function list(req, res, next) {
 async function detail(req, res, next) {
   try {
     const id = parseId(req.params.id);
-    const data = await verificationService.getVerificationDetail(id);
+    const userId = req.user?.id ? String(req.user.id) : '';
+    const data = await verificationService.getVerificationDetail(id, userId);
     return res.json(success('Verification detail fetched', data));
   } catch (error) {
     return next(error);

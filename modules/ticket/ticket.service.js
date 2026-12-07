@@ -1,5 +1,6 @@
 const { pool } = require('../../config/db');
 const { runningNumber } = require('../../helpers/autoNumber');
+const { renderAndSanitize } = require('../../helpers/editorjsHtml');
 const PREFIX_SERVER = process.env.PREFIX_SERVER || '/api';
 
 function parseNonNegativeNumber(value, fieldName) {
@@ -70,6 +71,59 @@ function normalizeCreatePayload(payload) {
     ticketCategoryId: payload.ticketCategoryId,
     issueNo: String(payload.issueNo || '').trim(),
   };
+}
+
+// ---- Rich content (Editor.js): draft JSON + published HTML ----
+// Nama kolom diambil HANYA dari map ini (tidak pernah dari input user) -> aman dari SQL injection.
+const CONTENT_FIELD_MAP = {
+  description: {
+    json: 'descriptionJson',
+    html: 'description',
+    published: 'descriptionPublished',
+    publishedDate: 'descriptionPublishedDate',
+    publishedBy: 'descriptionPublishedBy',
+  },
+  taskSolution: {
+    json: 'taskSolutionJson',
+    html: 'taskSolution',
+    published: 'taskSolutionPublished',
+    publishedDate: 'taskSolutionPublishedDate',
+    publishedBy: 'taskSolutionPublishedBy',
+  },
+};
+
+function resolveContentField(field) {
+  const key = String(field || '').trim();
+  const map = CONTENT_FIELD_MAP[key];
+
+  if (!map) {
+    const error = new Error(`Invalid content field: ${field}. Allowed: ${Object.keys(CONTENT_FIELD_MAP).join(', ')}`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return { key, ...map };
+}
+
+function parseJsonMaybe(value) {
+  if (value === undefined || value === null) {
+    return null;
+  }
+
+  if (typeof value === 'object') {
+    return value;
+  }
+
+  const text = String(value).trim();
+  if (!text) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
 }
 
 async function listTickets(filters = {}) {
@@ -669,6 +723,131 @@ async function deleteTicket(id) {
 
 
 
+async function getContent(id, field) {
+  const f = resolveContentField(field);
+
+  const [rows] = await pool.execute(
+    `
+      SELECT id,
+        ${f.json} AS contentJson,
+        ${f.html} AS contentHtml,
+        ${f.published} AS published,
+        ${f.publishedDate} AS publishedDate,
+        ${f.publishedBy} AS publishedBy
+      FROM ticket
+      WHERE id = ? AND presence = 1
+      LIMIT 1
+    `,
+    [id]
+  );
+
+  if (!rows[0]) {
+    const error = new Error('Ticket not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const row = rows[0];
+
+  return {
+    field: f.key,
+    json: parseJsonMaybe(row.contentJson),
+    html: row.contentHtml || '',
+    published: Number(row.published) === 1,
+    publishedDate: row.publishedDate || null,
+    publishedBy: row.publishedBy || null,
+  };
+}
+
+async function saveContentDraft(id, field, jsonValue, actorId = 1) {
+  const f = resolveContentField(field);
+
+  let jsonString;
+
+  if (jsonValue === undefined || jsonValue === null) {
+    jsonString = '';
+  } else if (typeof jsonValue === 'object') {
+    jsonString = JSON.stringify(jsonValue);
+  } else {
+    const raw = String(jsonValue).trim();
+
+    if (raw) {
+      try {
+        JSON.parse(raw);
+      } catch (e) {
+        const error = new Error('json must be valid JSON');
+        error.statusCode = 400;
+        throw error;
+      }
+    }
+
+    jsonString = raw;
+  }
+
+  const [result] = await pool.execute(
+    `
+      UPDATE ticket
+      SET ${f.json} = ?, ${f.published} = 0, updateDate = NOW(), updateBy = ?
+      WHERE id = ? AND presence = 1
+    `,
+    [jsonString, String(actorId || 1), id]
+  );
+
+  if (!result.affectedRows) {
+    const error = new Error('Ticket not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return getContent(id, field);
+}
+
+async function publishContent(id, field, actorId = 1) {
+  const f = resolveContentField(field);
+
+  const [rows] = await pool.execute(
+    `SELECT ${f.json} AS contentJson FROM ticket WHERE id = ? AND presence = 1 LIMIT 1`,
+    [id]
+  );
+
+  if (!rows[0]) {
+    const error = new Error('Ticket not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const json = parseJsonMaybe(rows[0].contentJson);
+
+  if (!json) {
+    const error = new Error('Tidak ada konten JSON untuk dipublish. Simpan draft terlebih dahulu.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  let html;
+
+  try {
+    html = renderAndSanitize(json);
+  } catch (e) {
+    const error = new Error('Konten JSON tidak valid untuk di-render');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  await pool.execute(
+    `
+      UPDATE ticket
+      SET ${f.html} = ?, ${f.published} = 1,
+          ${f.publishedDate} = NOW(), ${f.publishedBy} = ?,
+          updateDate = NOW(), updateBy = ?
+      WHERE id = ? AND presence = 1
+    `,
+    [html, String(actorId || 1), String(actorId || 1), id]
+  );
+
+  return getContent(id, field);
+}
+
 module.exports = {
   listTickets,
   getTicketDetail,
@@ -679,4 +858,7 @@ module.exports = {
   deleteTicket,
   getTicketLogs,
   submitRateService,
+  getContent,
+  saveContentDraft,
+  publishContent,
 };

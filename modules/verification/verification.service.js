@@ -13,6 +13,46 @@ function optionalText(value) {
   return String(value).trim();
 }
 
+/** Pesan error standar saat user bukan team dari project terkait case. */
+const PROJECT_TEAM_FORBIDDEN_MESSAGE =
+  'You are not a team member of this project, so this verification case is not accessible.';
+
+/**
+ * Pastikan `userId` terdaftar sebagai team project (`project_users`, presence = 1).
+ *
+ * Halaman Verification hanya boleh dibuka/diproses oleh team yang terlibat di
+ * project case tersebut — bukan semua user yang produknya sama.
+ * Melempar error `403` bila user bukan team project.
+ */
+async function assertUserIsProjectTeam(userId, projectId, executor = pool) {
+  const actor = optionalText(userId);
+  const project = optionalText(projectId);
+
+  if (!actor || !project) {
+    const error = new Error(PROJECT_TEAM_FORBIDDEN_MESSAGE);
+    error.statusCode = 403;
+    throw error;
+  }
+
+  const [rows] = await executor.execute(
+    `
+      SELECT 1
+      FROM project_users pu
+      WHERE pu.projectId = ?
+        AND pu.userId = ?
+        AND pu.presence = 1
+      LIMIT 1
+    `,
+    [project, actor]
+  );
+
+  if (!rows.length) {
+    const error = new Error(PROJECT_TEAM_FORBIDDEN_MESSAGE);
+    error.statusCode = 403;
+    throw error;
+  }
+}
+
 /**
  * Daftar case yang menunggu verifikasi client.
  * Sumber data: tabel `ticket` dengan ticketStatusId = 400 dan ticketTypeId = 2.
@@ -54,6 +94,27 @@ async function listVerification(filters = {}) {
   if (endDate) {
     conditions.push('t.submitDate <= ?');
     params.push(`${endDate} 23:59:59`);
+  }
+
+  // Scoping utama: hanya case dari project yang team-nya melibatkan user login
+  // (`project_users`). Default AKTIF supaya user tidak bisa melihat case project
+  // yang tidak dia tangani; bisa dimatikan eksplisit dengan `matchProjectTeam=0`
+  // (mis. kebutuhan maintenance/internal report).
+  const matchProjectTeam = !(
+    filters.matchProjectTeam === '0' ||
+    filters.matchProjectTeam === 0 ||
+    filters.matchProjectTeam === false
+  );
+
+  if (matchProjectTeam) {
+    conditions.push(
+      `EXISTS (
+        SELECT 1
+        FROM project_users pu
+        WHERE pu.projectId = p.id AND pu.userId = ? AND pu.presence = 1
+      )`
+    );
+    params.push(optionalText(filters.userId));
   }
 
   // Optional: only show verification cases whose project product matches the current user's products.
@@ -117,8 +178,11 @@ async function listVerification(filters = {}) {
  * Detail satu case untuk modal verifikasi.
  * Mengembalikan shape yang sama dengan endpoint detail pada modul admin-report
  * supaya frontend bisa memakai UI modal yang konsisten.
+ *
+ * `userId` (dari token) dipakai untuk memastikan hanya team project terkait
+ * yang boleh membuka detail case ini (`403` bila bukan team).
  */
-async function getVerificationDetail(id) {
+async function getVerificationDetail(id, userId = '') {
   const [rows] = await pool.execute(
     `
       SELECT t.*,
@@ -171,6 +235,9 @@ async function getVerificationDetail(id) {
     error.statusCode = 404;
     throw error;
   }
+
+  // Hanya team yang terlibat di project case ini yang boleh membuka detailnya.
+  await assertUserIsProjectTeam(userId, detail.projectId);
 
   const [ratingRows] = await pool.execute(
     `
@@ -402,6 +469,9 @@ async function updateVerificationStatus(id, action, actorId = '1') {
       throw error;
     }
 
+    // Hanya team project terkait yang boleh memproses case ini.
+    await assertUserIsProjectTeam(actor, ticket.projectId, conn);
+
     await applyStatusToLockedTicket(conn, ticket, targetStatusId, actor);
 
     await conn.commit();
@@ -463,6 +533,12 @@ async function bulkUpdateVerificationStatus(ids, action, actorId = '1') {
 
     const lockedIds = new Set(rows.map((row) => String(row.id)));
     const skippedIds = uniqueIds.filter((id) => !lockedIds.has(id));
+
+    // Semua case terpilih harus berasal dari project yang team-nya melibatkan
+    // actor; bila ada yang bukan, seluruh transaction dibatalkan (403).
+    for (const ticket of rows) {
+      await assertUserIsProjectTeam(actor, ticket.projectId, conn);
+    }
 
     for (const ticket of rows) {
       await applyStatusToLockedTicket(conn, ticket, targetStatusId, actor);

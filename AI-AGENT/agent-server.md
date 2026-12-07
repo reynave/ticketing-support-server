@@ -1,7 +1,7 @@
 # Agent: Server Builder — Thinktank Ticketing System
 
 > 📌 **Dokumen ini adalah sumber kebenaran (single source of truth) untuk backend.**
-> Terakhir di-sync dengan kode: **18 November 2026** (Client Portal API `modules-clients`, project template, draft project/task, attendance, checklist, home dashboard).
+> Terakhir di-sync dengan kode: **7 Desember 2026** (rich content Task via Editor.js; Client Portal API `modules-clients` incl. project report, project template, draft project/task, attendance, checklist, home dashboard; verification scoped ke project team).
 > Jika ada perubahan kode, dokumen ini **wajib** di-update pada sesi yang sama.
 
 ---
@@ -15,6 +15,7 @@
 - ✅ **Selesai**: Draft Project (`presence = 4`) + Draft Task (`project_ticket_draft`) — create, auto-save, publish (copy draft task → `ticket`), cascade delete.
 - ✅ **Selesai**: **Project Template** — simpan project (beserta team, contact, blueprint task) jadi template (`template` + `template_project*`), instantiate template menjadi project baru, apply template ke project yang ada.
 - ✅ **Selesai**: **Client Portal API** (`modules-clients`) — subset API khusus user external, dimount di `/api/client-portal/*` (cases, change-requests, projects, master, client-ticket, rating, ticket-balance, ticket-categories).
+- ✅ **Selesai**: **Rich content Task (Editor.js)** — draft JSON (`descriptionJson`/`taskSolutionJson`) + publish HTML ke kolom lama (`description`/`taskSolution`), endpoint `/api/ticket/:id/content/:field` (+ publish & upload gambar).
 - 🟡 **Sebagian**: Socket.io — hanya event `connected` & `notification`. Realtime per-ticket **belum** diimplementasikan.
 - ⏳ **Belum ada**: refresh token / blacklisting token, unit test, pagination server-side, validasi `express-validator` di modul selain auth.
 
@@ -44,6 +45,7 @@
 - Auth: JWT (`jsonwebtoken` 9.0.3)
 - Password: `bcryptjs` 3.0.3
 - Upload: `multer` 2.2.0
+- Rich text: `sanitize-html` 2.18.2 (render blok Editor.js → HTML publish)
 - Env: `dotenv` 17.x
 - Middleware: `cors`, `helmet`, `express-validator`
 - Dev: `nodemon`
@@ -98,6 +100,7 @@ server/
 │   └── db.js                       # MySQL pool + testConnection()
 ├── helpers/
 │   ├── autoNumber.js               # runningNumber(name) → prefix+digit, transaksional FOR UPDATE
+│   ├── editorjsHtml.js             # blocksToHtml() + renderAndSanitize() untuk konten Editor.js
 │   └── response.js                 # success(message, data) / failure(message, data)
 ├── middlewares/
 │   ├── auth.js                     # JWT verify + logic PRODUCTION fallback
@@ -145,6 +148,7 @@ server/
 > **Tidak ada lagi** folder `socket/`, `middlewares/accessControl.js`, atau modul `project-master`.
 > Modul `project-master` di-versi lama sudah dipecah menjadi modul `project` + modul `product-master`.
 > `modules-clients/` adalah **salinan terpisah** untuk kebutuhan client portal — bukan symlink/alias dari `modules/`. Saat mengubah logika transaksi (mis. aturan tutup case + `ticket_balance`), **cek keduanya**.
+> Migrasi SQL rich content Task: `AI-AGENT/migration-ticket-rich-content.sql` — jalankan **sekali** sebelum memakai endpoint `/api/ticket/:id/content/*`.
 
 
 ---
@@ -378,6 +382,8 @@ productChildId VARCHAR(50) DEFAULT '',
 crNoRef VARCHAR(50) DEFAULT '',          -- parent CR id (task turunan CR)
 issueNo VARCHAR(50) DEFAULT '',          -- parent Case id (task turunan Case)
 title VARCHAR(250) DEFAULT '', description TEXT NOT NULL,
+descriptionJson LONGTEXT NULL, descriptionPublished TINYINT(1) NOT NULL DEFAULT 0,
+descriptionPublishedDate DATETIME NULL, descriptionPublishedBy VARCHAR(50) NULL,
 responseDateTime DATETIME DEFAULT '2026-01-01', lockTime TINYINT DEFAULT 0,
 targetCompletationDateTime DATETIME DEFAULT '2026-01-01',
 actualWorkingDateTime DATETIME DEFAULT '2026-01-01',
@@ -388,6 +394,8 @@ projectId VARCHAR(50) DEFAULT '',
 submitBy VARCHAR(50) DEFAULT '', submitDate DATETIME DEFAULT '2025-01-01',
 deadlineDateTime DATETIME DEFAULT '2026-01-01', targetCompletionDate DATETIME NOT NULL,
 assignTo VARCHAR(50) DEFAULT '0', taskSolution TEXT NOT NULL DEFAULT '',
+taskSolutionJson LONGTEXT NULL, taskSolutionPublished TINYINT(1) NOT NULL DEFAULT 0,
+taskSolutionPublishedDate DATETIME NULL, taskSolutionPublishedBy VARCHAR(50) NULL,
 actualCompletionDate DATETIME NOT NULL,
 ticketStatusId INT DEFAULT 0,
 rating TINYINT NOT NULL, ratesBy VARCHAR(50) DEFAULT '',
@@ -402,6 +410,7 @@ presence, inputDate, inputBy DEFAULT 'mysql', updateDate, updateBy DEFAULT 'mysq
 > ⚠️ `submitDate` & `deadlineDateTime` default `'2025-01-01'` / `'2026-01-01'` — jangan diandalkan sebagai "belum diisi", cek `NULL` tidak mungkin (kolom NOT NULL).
 > ⚠️ `inputBy`/`updateBy` bertipe **varchar(50)** dengan default aneh **`'mysql'`** — selalu kirim nilai eksplisit.
 > `sorting` dipakai untuk urutan di halaman Task, `projectSorting` untuk urutan di halaman Project.
+> `descriptionJson`/`taskSolutionJson` + `*Published`/`*PublishedDate`/`*PublishedBy` **tidak ada** di `master-table.sql` — dibuat oleh `AI-AGENT/migration-ticket-rich-content.sql`. Pola: JSON = draft (sumber kebenaran), kolom `description`/`taskSolution` = HTML publish hasil render + sanitize server.
 
 #### `ticket_logs` (Aktivitas/History)
 ```sql
@@ -748,12 +757,42 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 | PUT | `/api/ticket/:id` | Update task |
 | PUT | `/api/ticket/:id/submitRate` | Submit rating |
 | DELETE | `/api/ticket/:id` | Soft delete task |
+| GET | `/api/ticket/:id/content/:field` | Ambil draft JSON + HTML publish (`field` = `description` \| `taskSolution`) |
+| PUT | `/api/ticket/:id/content/:field` | Simpan draft JSON Editor.js (tidak mengubah HTML publish) |
+| POST | `/api/ticket/:id/content/:field/publish` | Render JSON → HTML + sanitize → tulis `description`/`taskSolution` |
+| POST | `/api/ticket/:id/content/:field/image` | Upload gambar blok Image (multipart `image`, max 5MB) |
 
 > `listTickets` **hard-code** `ticketTypeId = 1` dan selalu memfilter `t.ticketStatusId < 900` (Closed).
 > `closed=true` atau `ticketStatusId=1` memakai `< 900`; selain itu `= ticketStatusId` yang diminta.
 > ⚠️ `updateTicket` menyisipkan `id` langsung ke query hitung `totalHour` (`FROM ticket WHERE id = '${id}'`), dan insert `ticket_logs` menginterpolasi `submitBy` — lihat Known Issues.
 > ⚠️ `createTicket` (`ticket.service.js` ~298) meng-hard-code `inputBy`/`updateBy = '1'` dan **tidak** menyertakan `ticketSeverityId`, `hours`, `actualWorkingHour`, `rating`, `taskSolution` pada `INSERT` — kolom NOT NULL itu terisi nilai "longgar" dari DB non-strict. Field wajib (`validateRequiredCreateFields`): `ticketTypeId`, `title`, `description`, `projectId`, `submitBy`, `submitDate`, `targetCompletionDate`, `assignTo`, `ticketStatusId` (+ `ticketCategoryId` dipakai walau tidak divalidasi).
 > ⚠️ `submitBy` diambil **dari body**, bukan dari token (`req.user.id`) → aktor task bisa dipalsukan lewat request.
+
+#### Rich Content (Editor.js) — Draft JSON + Published HTML
+
+Pola: **JSON = sumber kebenaran**, HTML selalu dihasilkan server (client HTML tidak dipercaya).
+
+| Kolom | Isi |
+|---|---|
+| `description` / `taskSolution` | HTML publish (kolom lama; dipakai semua tampilan read) |
+| `descriptionJson` / `taskSolutionJson` | draft JSON Editor.js (`LONGTEXT`, boleh `NULL`) |
+| `descriptionPublished` / `taskSolutionPublished` | `0` = ada draft belum dipublish, `1` = sudah publish |
+| `*PublishedDate` / `*PublishedBy` | jejak publish |
+
+- Migrasi: `AI-AGENT/migration-ticket-rich-content.sql` (sekali; kompatibel MySQL 5.7 — tanpa `IF NOT EXISTS`).
+- Renderer: `helpers/editorjsHtml.js`
+  - `blocksToHtml(data)` — map blok `paragraph`, `header`, `list`, `checklist`, `quote`, `delimiter`, `table`, `warning`, `code`, `embed`, `image`, `raw` → markup Bootstrap 5.
+  - `renderAndSanitize(data)` — HTML dibersihkan `sanitize-html` (whitelist ketat; `allowedIframeHostnames`: youtube, vimeo, loom, codepen, google; `data:` URI dibuang → gambar **wajib** URL upload).
+- `CONTENT_FIELD_MAP` di `ticket.service.js` menentukan nama kolom; identifier SQL **tidak pernah** dari input user.
+
+**Kontrak endpoint**
+- `GET /api/ticket/:id/content/:field` → `{ status, message, data: { field, json, html, published, publishedDate, publishedBy } }`.
+- `PUT /api/ticket/:id/content/:field` — body boleh `{ "json": <editorData> }` **atau** langsung `<editorData>` (`{ time, blocks }`). Validasi: jika string, harus JSON valid. Set `*Published = 0`, `updateDate/updateBy`; HTML publish **tidak** diubah.
+- `POST /api/ticket/:id/content/:field/publish` — membaca `*Json`; kosong → `400`. Render + sanitize → update kolom HTML lama, `*Published = 1`, `*PublishedDate = NOW()`, `*PublishedBy = req.user.id`.
+- `POST /api/ticket/:id/content/:field/image` — multipart dengan field name **`image`** (bukan `files`), limit 5MB dari `upload.middleware`. Respons `success('Ticket content image uploaded', { url, originalName, filename, mimetype, size })`. Editor.js Image tool mengharapkan `{ success: 1, file: { url } }` → frontend meng-adaptasi `data.url`.
+- `field` hanya `description` / `taskSolution`; nilai lain → `400`. Semua endpoint butuh bearer token.
+
+> ⚠️ **`updateTicket` (`PUT /api/ticket/:id`) menulis `description = ?` dan `taskSolution = ?` tanpa syarat.** Jangan kirim draft JSON ke endpoint itu, dan **jangan hilangkan** kedua field dari payload — nilainya akan menjadi string kosong dan HTML publish hilang. Frontend task mengirim ulang HTML publish yang sedang aktif setiap kali menyimpan field lain.
 
 ### Case — `modules/cases` (`ticketTypeId = 2`)
 | Method | Endpoint | Keterangan |
@@ -848,7 +887,18 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 | PUT | `/api/verification/:id/status` | Close (`ticketStatusId = 900`) / Cancel (`990`) satu case |
 | PUT | `/api/verification/bulk-status` | Update status banyak case sekaligus ("Update All Selected") |
 
-> Filter yang didukung (list): `keyword`, `clientId`, `startDate`, `endDate`.
+> Filter yang didukung (list): `keyword`, `clientId`, `startDate`, `endDate`, `matchProjectTeam`, `matchUserProduct`.
+>
+> 🔒 **Scoping team project (WAJIB)**: list verification **hanya** menampilkan case dari project yang
+> team-nya melibatkan user login (`project_users` dengan `presence = 1` — tabel yang sama dengan
+> "team" di Project Detail / Template Project).
+> - Filter `matchProjectTeam` **default ON** (dipaksa di service, jadi tidak bisa dilewati dari client).
+>   Nilai `0` / `false` hanya untuk kebutuhan internal/maintenance.
+> - `GET /:id` mengecek keanggotaan project → non-team dapat **`403`**
+>   (`You are not a team member of this project, ...`).
+> - `PUT /:id/status` & `PUT /bulk-status` juga mengecek keanggotaan **di dalam transaction**
+>   (bulk: satu id yang bukan project-nya → seluruh transaction rollback + `403`).
+> - Frontend `ng18` mengirim `matchProjectTeam=1` dan **tidak lagi** memakai `matchUserProduct`.
 > Response `/:id` berbentuk `{ detail, rating, activities, tasks }` — sama dengan `adminReport/*/detail`.
 > `activities[].attachment` dikelompokkan per `ticketLogId` (bukan per `ticketId` seperti `adminReport`).
 >
@@ -1000,6 +1050,7 @@ Struktur **identik** dengan Case di atas, hanya `ticketTypeId = 3`.
 | GET | `/api/client-portal/projects` | Project milik client (`presence = 1` + `INNER JOIN project_contact`), filter `status`, `keyword` (id/name/client name). Response menyertakan `ticketBalance` per project + member internal (`project_users`) |
 | GET | `/api/client-portal/projects/detail/:id` | Detail project (cek `canClientAccessProject` → `403`) |
 | GET | `/api/client-portal/projects/:id` | **Alias** detail — didaftarkan setelah `detail/:id`, perilaku sama |
+| GET | `/api/client-portal/projects/:id/report/cases` | Report case project (`ticketTypeId = 2`) untuk halaman Generate Project Report client portal. Cek `canClientAccessProject` → `403`; filter `startDate`/`endDate` (`t.submitDate`); response `{ cases, summary }` — query dipakai ulang dari `modules/project/project.service` (`caseReport`, `caseReportSummary`) |
 
 > ⚠️ `GET /api/client-portal/projects/:id` **hanya bisa** diakses lewat `detail/:id`; path `:id` di route kedua praktis tidak pernah tercapai karena `detail/:id` sudah menangkap `/detail/xxx` lebih dulu. Jangan hapus salah satunya tanpa mengecek client.
 > Detail mengembalikan header project + `project_contact` (via `p.presence = 1 AND p.projectId = ?`) — **bukan** seluruh isi template/task.
@@ -1118,6 +1169,7 @@ Diinisialisasi inline di `server.js` (tidak ada folder `socket/`), dengan `cors.
 | 🟡 Sedang | `PUT /api/project/:id` menghapus **permanen** `project_users` (`DELETE FROM project_users`) lalu insert ulang | `modules/project/project.service.js` |
 | 🟡 Sedang | `removeContactFromProject` meng-iterasi `for (const a of payload)`, jadi `req.body` **wajib array** (bukan `{ contacts: [...] }`) → body object melempar `TypeError: payload is not iterable` (500). `actorId` ditempel controller sebagai property pada array tersebut | `modules/project/project.service.js`, `project.controller.js` (`removeContact`) |
 | 🟡 Sedang | `POST /api/ticket` trusted `submitBy` dari body (bukan token) → aktor bisa dipalsukan; `inputBy`/`updateBy` malah hard-code `'1'` | `modules/ticket/ticket.service.js` (`createTicket` ~298) |
+| 🟡 Sedang | `updateTicket` menulis `description` & `taskSolution` **tanpa syarat** — payload tanpa field itu akan mengosongkannya (termasuk HTML publish rich content) | `modules/ticket/ticket.service.js` (`updateTicket` ~475) |
 | 🟢 Rendah | ~~Create **CR** di portal menulis `inputBy`/`updateBy = '1'` hard-coded~~ → **sudah diperbaiki**: create case & CR memakai actor token | `modules-clients/change-requests` |
 | 🟡 Sedang | `project.clientId` varchar(50) vs `client.id` int(11) | skema DB |
 | 🟡 Sedang | masterKey `project-categories` → tabel `project_categories` tidak ada (yang dipakai `ticket_categories`) | `master.service.js` |

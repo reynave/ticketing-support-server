@@ -2,6 +2,8 @@ const ticketService = require('./ticket.service');
 const { success } = require('../../helpers/response');
 const { runMiddleware, upload } = require('../../middlewares/upload.middleware');
 
+const PREFIX_SERVER = process.env.PREFIX_SERVER || '/api';
+
 function parseId(id) {
   if (!id || !String(id).trim()) {
     const error = new Error('Invalid id parameter');
@@ -151,6 +153,75 @@ async function remove(req, res, next) {
   }
 }
 
+async function getContent(req, res, next) {
+  try {
+    const id = parseId(req.params.id);
+    const data = await ticketService.getContent(id, req.params.field);
+    return res.json(success('Ticket content fetched', data));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function saveContent(req, res, next) {
+  try {
+    const id = parseId(req.params.id);
+    const actorId = req.user?.id ? String(req.user.id) : '1';
+    // Terima dua bentuk body: { json: <editorData> } ATAU langsung objek Editor.js { blocks: [...] }.
+    const body = req.body || {};
+    const jsonValue = Object.prototype.hasOwnProperty.call(body, 'json') ? body.json : body;
+    const data = await ticketService.saveContentDraft(id, req.params.field, jsonValue, actorId);
+    return res.json(success('Ticket content draft saved', data));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function publishContent(req, res, next) {
+  try {
+    const id = parseId(req.params.id);
+    const actorId = req.user?.id ? String(req.user.id) : '1';
+    const data = await ticketService.publishContent(id, req.params.field, actorId);
+    return res.json(success('Ticket content published', data));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// Upload gambar untuk konten rich (Editor.js Image tool).
+// Editor.js mengirim multipart/form-data dengan field name "image".
+async function uploadContentImage(req, res, next) {
+  try {
+    const id = parseId(req.params.id);
+
+    // Validasi field & pastikan ticket ada SEBELUM file disimpan ke disk.
+    await ticketService.getContent(id, req.params.field);
+
+    await runMiddleware(req, res, upload.single('image'));
+    const file = req.file;
+
+    if (!file) {
+      const error = new Error('File gambar wajib dikirim dengan field name "image"');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const url = `${req.protocol}://${req.get('host')}${PREFIX_SERVER}/uploads/${file.filename}`;
+
+    return res.status(201).json(
+      success('Ticket content image uploaded', {
+        url,
+        originalName: file.originalname,
+        filename: file.filename,
+        mimetype: file.mimetype,
+        size: file.size,
+      })
+    );
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   list,
   detail,
@@ -160,5 +231,9 @@ module.exports = {
   remove,
   createLog,
   detailLogs,
-  submitRate
+  submitRate,
+  getContent,
+  saveContent,
+  publishContent,
+  uploadContentImage
 };
