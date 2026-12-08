@@ -102,6 +102,22 @@ function buildProjectId(inputId) {
     return `PRJ-${randomUUID().split('-')[0].toUpperCase()}`;
 }
 
+// Kolom `project.code` bertipe VARCHAR(100) NOT NULL tanpa default, jadi selalu kirim string
+// (boleh kosong) agar INSERT/UPDATE tidak gagal dan konsisten dengan nilai yang dikirim UI.
+const PROJECT_CODE_MAX_LENGTH = 100;
+
+function normalizeProjectCode(value) {
+    const code = String(value ?? '').trim();
+
+    if (code.length > PROJECT_CODE_MAX_LENGTH) {
+        const error = new Error(`code must be ${PROJECT_CODE_MAX_LENGTH} characters or less`);
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return code;
+}
+
 function validateCreatePayload(payload) {
     const requiredFields = [
         'name',
@@ -157,6 +173,25 @@ function normalizeDateTime(value) {
 function toNumberOrDefault(value, fallback = 0) {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
+ * Normalisasi nilai flag/tinyint menjadi 1 atau 0.
+ *
+ * Dipakai untuk kolom seperti `project_users.asManager`. Data dari UI bisa
+ * berbentuk boolean (`true`/`false`, halaman Project Create) atau angka (`1`/`0`,
+ * halaman Project Detail yang membacanya dari endpoint detail). Perbandingan
+ * `value === true` membuat nilai angka `1` jatuh menjadi `0`, sehingga flag PIC
+ * project hilang setiap kali project disimpan ulang.
+ */
+function toFlag(value) {
+    if (value === true) {
+        return 1;
+    }
+
+    const normalized = String(value ?? '').trim().toLowerCase();
+
+    return normalized === '1' || normalized === 'true' ? 1 : 0;
 }
 
 function flattenTemplateItems(collection) {
@@ -622,6 +657,11 @@ async function createProject(payload, actorId = '1') {
         throw error;
     }
 
+    const code = normalizeProjectCode(payload.code);
+    // Nilai diinterpolasi langsung ke string query (mengikuti pola file ini), jadi single quote
+    // di-escape agar kode seperti "QA'01" tidak merusak query.
+    const safeCode = code.replace(/'/g, "''");
+
     const status = payload.status === undefined ? 1 : parseStatus(payload.status);
     const templateMaster = payload.templateMaster === undefined ? '0' : String(payload.templateMaster);
     const projectTypeId = parseNumeric(payload.projectTypeId, 'projectTypeId');
@@ -640,14 +680,14 @@ async function createProject(payload, actorId = '1') {
         await connection.execute(
             `
             INSERT INTO project (
-                id, name, projectTypeId, projectBilleableId, productId, clientId,
+                id, code, name, projectTypeId, projectBilleableId, productId, clientId,
                 startDate, endDate, status, templateMaster,
                 presence, 
                 inputDate, inputBy, updateDate, updateBy,
                 ticketCategoriesParentId, ticketBaseHours
             )
             VALUES (
-                '${id}', '${name}', '${projectTypeId}', '${projectBilleableId}', '${productId}', '${clientId}', 
+                '${id}', '${safeCode}', '${name}', '${projectTypeId}', '${projectBilleableId}', '${productId}', '${clientId}', 
                 '${startDate}', '${endDate}', '${status}', '${templateMaster}', 
                  1, 
                  NOW(), '${String(actorId)}', NOW(), '${String(actorId)}',
@@ -658,7 +698,14 @@ async function createProject(payload, actorId = '1') {
 
         const projectUsers = Array.isArray(payload.projectUsers) ? payload.projectUsers : [];
         for (const pu of projectUsers) {
-            if (pu?.checked !== true) {
+            // `checked` boleh berupa boolean (Project Create) atau angka 1/0 (Project Detail).
+            if (toFlag(pu?.checked) !== 1) {
+                continue;
+            }
+
+            const userId = String(pu.id ?? pu.userId ?? '').trim();
+
+            if (!userId) {
                 continue;
             }
 
@@ -672,8 +719,8 @@ async function createProject(payload, actorId = '1') {
                 `,
                 [
                     String(id),
-                    String(pu.id),
-                    pu.asManager === true ? 1 : 0,
+                    userId,
+                    toFlag(pu.asManager),
                     String(actorId),
                     String(actorId),
                 ]
@@ -701,12 +748,12 @@ async function createProjectDraft(actorId = '1') {
     await pool.execute(
         `
         INSERT INTO project (
-            id, name, projectTypeId, projectBilleableId, productId, clientId,
+            id, code, name, projectTypeId, projectBilleableId, productId, clientId,
             startDate, endDate, status, templateMaster,
             presence, inputDate, inputBy, updateDate, updateBy,
             ticketCategoriesParentId, ticketBaseHours
         )
-        VALUES (?, '', 0, 0, 0, '0', CURDATE(), CURDATE(), 1, '0',
+        VALUES (?, '', '', 0, 0, 0, '0', CURDATE(), CURDATE(), 1, '0',
             4, NOW(), ?, NOW(), ?, 0, 0)
         `,
         [id, safeActor, safeActor]
@@ -718,6 +765,11 @@ async function createProjectDraft(actorId = '1') {
 async function updateProject(id, payload, actorId = '1') {
     const fields = [];
     const params = [];
+
+    if (payload.code !== undefined) {
+        fields.push('code = ?');
+        params.push(normalizeProjectCode(payload.code));
+    }
 
     if (payload.name !== undefined) {
         const value = String(payload.name).trim();
@@ -774,6 +826,21 @@ async function updateProject(id, payload, actorId = '1') {
     if (payload.ticketCategoriesId !== undefined) {
         fields.push('ticketCategoriesParentId = ?');
         params.push(Number(payload.ticketCategoriesId));
+    }
+
+    // Nomor urut project: di UI hanya dipakai oleh tombol "Reset to 0" (mode edit),
+    // jadi nilainya tetap divalidasi >= 0 dan dibulatkan ke integer.
+    if (payload.runningNumber !== undefined) {
+        const runningNumberValue = parseNumeric(payload.runningNumber, 'runningNumber');
+
+        if (runningNumberValue < 0) {
+            const error = new Error('runningNumber must be greater than or equal to 0');
+            error.statusCode = 400;
+            throw error;
+        }
+
+        fields.push('runningNumber = ?');
+        params.push(Math.trunc(runningNumberValue));
     }
 
     if (payload.ticketCategoriesParentId !== undefined) {
@@ -843,7 +910,14 @@ async function updateProject(id, payload, actorId = '1') {
             await connection.execute('DELETE FROM project_users WHERE projectId = ?', [id]);
 
             for (const pu of projectUsers) {
-                if (Array.isArray(payload.projectUsers) && pu?.checked !== true) {
+                // `checked` boleh boolean (Project Create) atau angka 1/0 (Project Detail).
+                if (Array.isArray(payload.projectUsers) && toFlag(pu?.checked) !== 1) {
+                    continue;
+                }
+
+                const userId = String(pu.id ?? pu.userId ?? '').trim();
+
+                if (!userId) {
                     continue;
                 }
 
@@ -857,8 +931,10 @@ async function updateProject(id, payload, actorId = '1') {
                     `,
                     [
                         String(id),
-                        String(pu.id ?? pu.userId ?? ''),
-                        pu.asManager === true ? 1 : 0,
+                        userId,
+                        // Flag PIC: `asManager` dari UI bisa boolean atau angka 1/0,
+                        // sehingga wajib dinormalisasi agar tidak tertimpa jadi 0.
+                        toFlag(pu.asManager),
                         String(actorId),
                         String(actorId),
                     ]
@@ -1730,7 +1806,7 @@ async function cloneTemplateUsers(connection, sourceTable, targetTable, sourceId
         await connection.execute(
             `INSERT INTO ${cloneTable(targetTable)} (projectId, userId, asManager, presence, inputDate, inputBy, updateDate, updateBy)
              VALUES (?, ?, ?, 1, NOW(), ?, NOW(), ?)`,
-            [String(targetId), String(u.userId), u.asManager === 1 ? 1 : 0, String(actor), String(actor)]
+            [String(targetId), String(u.userId), toFlag(u.asManager), String(actor), String(actor)]
         );
     }
 }
@@ -1934,12 +2010,12 @@ async function instantiateTemplate(templateId, payload, actorId = '1') {
 
         await conn.execute(
             `INSERT INTO project (
-                id, name, projectTypeId, projectBilleableId, productId,
+                id, code, name, projectTypeId, projectBilleableId, productId,
                 ticketCategoriesParentId, ticketBaseHours, clientId,
                 startDate, endDate, status, templateMaster,
                 presence, inputDate, inputBy, updateDate, updateBy
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 4, NOW(), ?, NOW(), ?)`,
+            VALUES (?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 4, NOW(), ?, NOW(), ?)`,
             [
                 draftId,
                 name,

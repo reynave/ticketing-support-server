@@ -1,1 +1,5 @@
-INSERT INTO `thinktank-ticket`.`module` (`id`, `name`) VALUES (7001, 'Attendance');
+ALTER TABLE `project`
+	ADD COLUMN `code` VARCHAR(100) NOT NULL AFTER `id`;
+
+ALTER TABLE `project`
+	ADD COLUMN `runningNumber` INT NOT NULL DEFAULT 0 AFTER `id`;

@@ -3,6 +3,14 @@ const { runningNumber } = require('../../helpers/autoNumber');
 const PREFIX_SERVER = process.env.PREFIX_SERVER || '/api';
 const CASE_TYPE_ID = 2;
 const TASK_TYPE_ID = 1;
+// Panjang kolom `ticket.id` = VARCHAR(50), jadi ID case wajib muat di angka ini.
+const TICKET_ID_MAX_LENGTH = 50;
+// Batas percobaan saat mencari nomor urut ID case yang belum terpakai.
+const CASE_ID_MAX_ATTEMPT = 1000;
+// Digit minimum nomor urut case diambil dari global_setting id = 10 (name 'digit').
+const CASE_RUNNING_DIGIT_SETTING_ID = 10;
+const DEFAULT_CASE_RUNNING_DIGIT = 4;
+const MAX_CASE_RUNNING_DIGIT = 10;
 
 function parseNonNegativeNumber(value, fieldName) {
   const parsed = Number(value);
@@ -95,6 +103,191 @@ async function buildTaskId(inputId) {
   }
 
   return runningNumber('task');
+}
+
+/**
+ * Membersihkan satu segmen ID case (kode client / kode project) agar aman
+ * dipakai sebagai bagian dari ID: huruf besar, spasi dan karakter lain
+ * diubah menjadi '-', lalu '-' berlebih di tepi dibuang.
+ */
+function sanitizeCaseIdSegment(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Menyusun nomor urut case dengan padding nol di depan sesuai `digit`
+ * (mis. digit 4: 1 -> '0001'). Nomor yang panjangnya sudah melebihi `digit`
+ * dibiarkan apa adanya (49035 tetap '49035').
+ */
+function formatCaseRunningNumber(value, digit) {
+  const safeDigit = Number.isFinite(Number(digit)) ? Math.trunc(Number(digit)) : 0;
+  const running = String(value ?? '');
+
+  if (safeDigit <= 0) {
+    return running;
+  }
+
+  return running.padStart(safeDigit, '0');
+}
+
+/**
+ * Membaca digit minimum nomor urut case dari `global_setting` id = 10
+ * (name 'digit', contoh value '4'). Bila setting tidak ada / tidak valid,
+ * dipakai default 4 digit.
+ */
+async function getCaseRunningDigit(connection) {
+  const [rows] = await connection.execute(
+    `
+      SELECT value
+      FROM global_setting
+      WHERE id = ?
+      LIMIT 1
+    `,
+    [CASE_RUNNING_DIGIT_SETTING_ID]
+  );
+
+  const parsed = Number(rows[0]?.value ?? NaN);
+
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return DEFAULT_CASE_RUNNING_DIGIT;
+  }
+
+  // Dibatasi supaya salah isi setting tidak membuat ID melebihi panjang kolom.
+  return Math.min(Math.trunc(parsed), MAX_CASE_RUNNING_DIGIT);
+}
+
+/**
+ * Menyusun ID case dengan pola CODE_CLIENT.PROJECT_CODE.YY.RUNNING.
+ * TAHUN memakai 2 digit terakhir tahun berjalan (2026 -> 26) dan RUNNING
+ * dipad dengan nol sesuai `global_setting.digit` (minimal 4 digit).
+ *
+ * Karena `ticket.id` hanya VARCHAR(50), kedua segmen kode dipangkas
+ * bergantian dari sisi kanan (dimulai dari yang paling panjang) sampai
+ * ID muat. Nomor urut di akhir tidak pernah dipotong.
+ */
+function composeCaseId(clientSegment, projectSegment, runningNumberValue, digit) {
+  const yearSuffix = String(new Date().getFullYear()).slice(-2);
+  const running = formatCaseRunningNumber(runningNumberValue, digit);
+  const separatorLength = 3; // tiga titik pemisah antar segmen
+  const maxContentLength =
+    TICKET_ID_MAX_LENGTH - yearSuffix.length - running.length - separatorLength;
+
+  let client = clientSegment || 'CLIENT';
+  let project = projectSegment || 'PROJECT';
+
+  if (maxContentLength < 2) {
+    const error = new Error('case id pattern is too long for ticket id column');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  while (client.length + project.length > maxContentLength) {
+    if (client.length >= project.length && client.length > 1) {
+      client = client.slice(0, -1);
+    } else if (project.length > 1) {
+      project = project.slice(0, -1);
+    } else {
+      break;
+    }
+  }
+
+  return `${client}.${project}.${yearSuffix}.${running}`;
+}
+
+/**
+ * Membentuk ID case berikutnya untuk sebuah project sekaligus menaikkan
+ * `project.runningNumber`.
+ *
+ * WAJIB dipanggil di dalam transaksi yang sama dengan INSERT `ticket`
+ * (baris project dikunci `FOR UPDATE`) supaya nomor urut tidak dobel ketika
+ * ada dua request create case bersamaan.
+ */
+async function nextCaseId(connection, projectId) {
+  const normalizedProjectId = String(projectId ?? '').trim();
+
+  if (!normalizedProjectId) {
+    const error = new Error('projectId is required');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const [projectRows] = await connection.execute(
+    `
+      SELECT id, code, runningNumber, clientId
+      FROM project
+      WHERE id = ?
+      LIMIT 1
+      FOR UPDATE
+    `,
+    [normalizedProjectId]
+  );
+
+  const project = projectRows[0];
+
+  if (!project) {
+    const error = new Error(`project not found: ${normalizedProjectId}`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // CODE_CLIENT diambil dari client milik project terkait.
+  let clientSegment = '';
+
+  if (String(project.clientId ?? '').trim()) {
+    const [clientRows] = await connection.execute(
+      `
+        SELECT id, code
+        FROM client
+        WHERE id = ?
+        LIMIT 1
+      `,
+      [String(project.clientId).trim()]
+    );
+
+    const client = clientRows[0];
+
+    if (client) {
+      clientSegment = sanitizeCaseIdSegment(client.code) || sanitizeCaseIdSegment(client.id);
+    }
+  }
+
+  // PROJECT_CODE memakai `project.code`; kalau masih kosong pakai `project.id`.
+  const projectSegment =
+    sanitizeCaseIdSegment(project.code) || sanitizeCaseIdSegment(project.id);
+
+  // Digit minimum nomor urut (global_setting id = 10), dipakai untuk padding '0001'.
+  const digit = await getCaseRunningDigit(connection);
+  let running = Number(project.runningNumber || 0);
+
+  // Kode client/project bisa sama antar project, jadi pastikan ID belum terpakai
+  // dengan menaikkan nomor urut sampai dapat ID yang bebas.
+  for (let attempt = 0; attempt < CASE_ID_MAX_ATTEMPT; attempt += 1) {
+    running += 1;
+
+    const candidateId = composeCaseId(clientSegment, projectSegment, running, digit);
+    const [existingRows] = await connection.execute(
+      `SELECT id FROM ticket WHERE id = ? LIMIT 1`,
+      [candidateId]
+    );
+
+    if (!existingRows.length) {
+      await connection.execute(
+        `UPDATE project SET runningNumber = ? WHERE id = ?`,
+        [running, project.id]
+      );
+
+      return candidateId;
+    }
+  }
+
+  const error = new Error('failed to generate a unique case id');
+  error.statusCode = 409;
+  throw error;
 }
 
 async function assertCaseExists(caseId) {
@@ -654,10 +847,7 @@ async function getTicketLogs(id) {
   return logs;
 }
 
-async function createTicket(payload) {
-  const data = normalizeCreatePayload(payload);
-  const generatedId = await buildTicketId(payload.id); 
-  const q = `
+const INSERT_TICKET_QUERY = `
       INSERT INTO ticket (
         id, ticketTypeId,  title, description, projectId,
         submitBy, submitDate, targetCompletionDate, assignTo, 
@@ -673,28 +863,65 @@ async function createTicket(payload) {
         ?, ?
       )
     `;
-    const arr =  [
-      generatedId,
-      data.ticketTypeId,
-      data.title,
-      data.description,
-      data.projectId,
-      data.submitBy,
-      data.submitDate,
-      data.targetCompletionDate,
-      data.assignTo,
-      data.actualCompletionDate,
-      1,
-      data.ticketCategoryId,
-      data.severityId,
-      payload.deadlineDateTime,
-      payload.productChildId
-    ]; 
-  await pool.execute(
-    q ,
-   arr
-  );
 
+function buildInsertTicketParams(ticketId, data, payload) {
+  return [
+    ticketId,
+    data.ticketTypeId,
+    data.title,
+    data.description,
+    data.projectId,
+    data.submitBy,
+    data.submitDate,
+    data.targetCompletionDate,
+    data.assignTo,
+    data.actualCompletionDate,
+    1,
+    data.ticketCategoryId,
+    data.severityId,
+    payload.deadlineDateTime,
+    payload.productChildId,
+  ];
+}
+
+async function createTicket(payload) {
+  const data = normalizeCreatePayload(payload);
+  // ID eksplisit dari pemanggil (mis. migrasi data lama) tetap dihormati.
+  const inputId = String(payload.id ?? '').trim();
+
+  if (inputId) {
+    await pool.execute(INSERT_TICKET_QUERY, buildInsertTicketParams(inputId, data, payload));
+
+    return getTicketDetail(inputId);
+  }
+
+  // Case memakai pola CODE_CLIENT.PROJECT_CODE.YY.RUNNING. INSERT `ticket` dan
+  // kenaikan `project.runningNumber` harus satu transaksi supaya nomor urut rapat.
+  if (data.ticketTypeId === CASE_TYPE_ID) {
+    const connection = await pool.getConnection();
+    let generatedId = '';
+
+    try {
+      await connection.beginTransaction();
+      generatedId = await nextCaseId(connection, data.projectId);
+      await connection.execute(
+        INSERT_TICKET_QUERY,
+        buildInsertTicketParams(generatedId, data, payload)
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+
+    return getTicketDetail(generatedId);
+  }
+
+  const generatedId = await buildTicketId(inputId);
+
+  await pool.execute(INSERT_TICKET_QUERY, buildInsertTicketParams(generatedId, data, payload));
 
   return getTicketDetail(generatedId);
 }
