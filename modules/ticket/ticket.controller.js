@@ -1,6 +1,6 @@
 const ticketService = require('./ticket.service');
 const { success } = require('../../helpers/response');
-const { runMiddleware, upload } = require('../../middlewares/upload.middleware');
+const { runMiddleware, uploadImage, normalizeUploadError } = require('../../middlewares/upload.middleware');
 
 const PREFIX_SERVER = process.env.PREFIX_SERVER || '/api';
 
@@ -197,7 +197,13 @@ async function uploadContentImage(req, res, next) {
     // Validasi field & pastikan ticket ada SEBELUM file disimpan ke disk.
     await ticketService.getContent(id, req.params.field);
 
-    await runMiddleware(req, res, upload.single('image'));
+    try {
+      await runMiddleware(req, res, uploadImage.single('image'));
+    } catch (uploadError) {
+      // 413 bila melebihi 5MB, 400 bila field/tipe file salah.
+      throw normalizeUploadError(uploadError);
+    }
+
     const file = req.file;
 
     if (!file) {

@@ -760,7 +760,7 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 | GET | `/api/ticket/:id/content/:field` | Ambil draft JSON + HTML publish (`field` = `description` \| `taskSolution`) |
 | PUT | `/api/ticket/:id/content/:field` | Simpan draft JSON Editor.js (tidak mengubah HTML publish) |
 | POST | `/api/ticket/:id/content/:field/publish` | Render JSON → HTML + sanitize → tulis `description`/`taskSolution` |
-| POST | `/api/ticket/:id/content/:field/image` | Upload gambar blok Image (multipart `image`, max 5MB) |
+| POST | `/api/ticket/:id/content/:field/image` | Upload gambar blok Image (multipart `image`, PNG/JPG/GIF/WEBP, max 5MB) |
 
 > `listTickets` **hard-code** `ticketTypeId = 1` dan selalu memfilter `t.ticketStatusId < 900` (Closed).
 > `closed=true` atau `ticketStatusId=1` memakai `< 900`; selain itu `= ticketStatusId` yang diminta.
@@ -789,7 +789,10 @@ Pola: **JSON = sumber kebenaran**, HTML selalu dihasilkan server (client HTML ti
 - `GET /api/ticket/:id/content/:field` → `{ status, message, data: { field, json, html, published, publishedDate, publishedBy } }`.
 - `PUT /api/ticket/:id/content/:field` — body boleh `{ "json": <editorData> }` **atau** langsung `<editorData>` (`{ time, blocks }`). Validasi: jika string, harus JSON valid. Set `*Published = 0`, `updateDate/updateBy`; HTML publish **tidak** diubah.
 - `POST /api/ticket/:id/content/:field/publish` — membaca `*Json`; kosong → `400`. Render + sanitize → update kolom HTML lama, `*Published = 1`, `*PublishedDate = NOW()`, `*PublishedBy = req.user.id`.
-- `POST /api/ticket/:id/content/:field/image` — multipart dengan field name **`image`** (bukan `files`), limit 5MB dari `upload.middleware`. Respons `success('Ticket content image uploaded', { url, originalName, filename, mimetype, size })`. Editor.js Image tool mengharapkan `{ success: 1, file: { url } }` → frontend meng-adaptasi `data.url`.
+- `POST /api/ticket/:id/content/:field/image` — multipart dengan field name **`image`** (bukan `files`), memakai instance Multer `uploadImage` (image-only, 1 file, 5MB), jadi file tersimpan di `server/uploads/` dengan nama `${Date.now()}-${random}${ext}` dan disajikan statis di `/api/uploads/<nama>`. Respons `201 success('Ticket content image uploaded', { url, originalName, filename, mimetype, size })`; `url` **absolut** (`req.protocol` + host). Editor.js Image tool mengharapkan `{ success: 1, file: { url } }` → frontend meng-adaptasi `data.url`.
+  - `uploadImage` hanya menerima PNG/JPG/GIF/WEBP (cek ekstensi **atau** MIME). **SVG ditolak** (400): `/api/uploads` same-origin, SVG bisa dipakai untuk XSS. PDF/arsip/dll tetap boleh lewat `upload` biasa (`POST /api/ticket/log/:id`).
+  - Bila nama file tanpa ekstensi (kondisi clipboard), ekstensi diambil dari MIME (`extFromMime`) supaya `express.static` bisa menentukan `Content-Type`.
+  - Error Multer dinormalisasi `normalizeUploadError()` (`middlewares/upload.middleware.js`): `LIMIT_FILE_SIZE` → **413** "Ukuran file maksimal 5MB", `LIMIT_UNEXPECTED_FILE` → **400** (pesan menyebut field yang benar), error filter → **400**. Tanpa ini `errorHandler` akan menjawab 500 tanpa sebab yang bisa ditampilkan.
 - `field` hanya `description` / `taskSolution`; nilai lain → `400`. Semua endpoint butuh bearer token.
 
 > ⚠️ **`updateTicket` (`PUT /api/ticket/:id`) menulis `description = ?` dan `taskSolution = ?` tanpa syarat.** Jangan kirim draft JSON ke endpoint itu, dan **jangan hilangkan** kedua field dari payload — nilainya akan menjadi string kosong dan HTML publish hilang. Frontend task mengirim ulang HTML publish yang sedang aktif setiap kali menyimpan field lain.
