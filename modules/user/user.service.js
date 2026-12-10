@@ -175,10 +175,12 @@ async function listUsers(filters = {}) {
   const whereClause = `WHERE ${conditions.join(' AND ')}`;
   const [rows] = await pool.execute(
     `
-      SELECT u.*, a.name AS 'userAuthLevel', c.name AS 'clientName'
+      SELECT u.*, a.name AS 'userAuthLevel', c.name AS 'clientName',
+        ag.code AS 'attendanceGroupCode', ag.name AS 'attendanceGroupName'
       FROM user AS u
       LEFT JOIN user_auth_level AS a ON u.userAuthLevelId = a.id
       left join client as c on u.clientId = c.id
+      left join attendance_group as ag on u.attendanceGroupId = ag.id and ag.presence = 1
       ${whereClause}
       ORDER BY u.inputDate DESC
     `,

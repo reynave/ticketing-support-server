@@ -1,7 +1,7 @@
 # Agent: Server Builder — Thinktank Ticketing System
 
 > 📌 **Dokumen ini adalah sumber kebenaran (single source of truth) untuk backend.**
-> Terakhir di-sync dengan kode: **7 Desember 2026** (rich content Task via Editor.js; Client Portal API `modules-clients` incl. project report, project template, draft project/task, attendance, checklist, home dashboard; verification scoped ke project team).
+> Terakhir di-sync dengan kode: **10 Desember 2026** (rich content Task via Editor.js; Client Portal API `modules-clients` incl. project report, project template, draft project/task, attendance, checklist, home dashboard; verification scoped ke project team; **master data attendance_*** — group, member, schedule, period, reason — 5 modul CRUD terpisah; **leave request** `modules/leave-request` — list/detail + approve/reject).
 > Jika ada perubahan kode, dokumen ini **wajib** di-update pada sesi yang sama.
 
 ---
@@ -16,6 +16,9 @@
 - ✅ **Selesai**: **Project Template** — simpan project (beserta team, contact, blueprint task) jadi template (`template` + `template_project*`), instantiate template menjadi project baru, apply template ke project yang ada.
 - ✅ **Selesai**: **Client Portal API** (`modules-clients`) — subset API khusus user external, dimount di `/api/client-portal/*` (cases, change-requests, projects, master, client-ticket, rating, ticket-balance, ticket-categories).
 - ✅ **Selesai**: **Rich content Task (Editor.js)** — draft JSON (`descriptionJson`/`taskSolutionJson`) + publish HTML ke kolom lama (`description`/`taskSolution`), endpoint `/api/ticket/:id/content/:field` (+ publish & upload gambar).
+- ✅ **Selesai**: **Master data attendance** — `attendance_group`, `attendance_group_member`, `attendance_group_schedule`, `attendance_period`, `attendance_reason`. Setiap tabel punya **modul + controller + route sendiri** (`modules/attendance-group*`, `modules/attendance-period`, `modules/attendance-reason`) dengan CRUD penuh dan soft delete `presence = 0`.
+- ✅ **Selesai**: **Global Setting** (`modules/global-setting`) — list + update baris `global_setting` **hanya blok id 7000–7999**. **Tanpa create/delete** (permintaan produk: data hanya boleh diubah), hanya `value` & `note` yang editable.
+- ✅ **Selesai**: **Leave Request** (`modules/leave-request`) — tabel `leave_request`: list (join `user` & `leave_type`), detail + rincian hari (`leave_request_day`), lookup jenis cuti, dan **keputusan approver** (`PUT /:id/approve` & `PUT /:id/reject`, hanya untuk pengajuan **pending**). **Tanpa** `POST`/`DELETE` (pengajuan dibuat aplikasi absen karyawan).
 - 🟡 **Sebagian**: Socket.io — hanya event `connected` & `notification`. Realtime per-ticket **belum** diimplementasikan.
 - ⏳ **Belum ada**: refresh token / blacklisting token, unit test, pagination server-side, validasi `express-validator` di modul selain auth.
 
@@ -101,7 +104,8 @@ server/
 ├── helpers/
 │   ├── autoNumber.js               # runningNumber(name) → prefix+digit, transaksional FOR UPDATE
 │   ├── editorjsHtml.js             # blocksToHtml() + renderAndSanitize() untuk konten Editor.js
-│   └── response.js                 # success(message, data) / failure(message, data)
+│   ├── response.js                 # success(message, data) / failure(message, data)
+│   └── attendanceMaster.js         # Validasi/normalisasi (id, date, time, int, flag, workDays) + getActorId() untuk master attendance_*
 ├── middlewares/
 │   ├── auth.js                     # JWT verify + logic PRODUCTION fallback
 │   ├── errorHandler.js             # Global error handler (baca error.statusCode)
@@ -125,6 +129,12 @@ server/
 │   ├── verification/               # Verifikasi case oleh client (ticketStatusId = 400)
 │   ├── checklist/                  # Checklist item task (tabel `ticket_checklist`)
 │   ├── attendance/                 # Check-in/check-out + rekap attendance
+│   ├── attendance-group/           # CRUD master `attendance_group`
+│   ├── attendance-group-member/    # CRUD master `attendance_group_member`
+│   ├── attendance-group-schedule/  # CRUD master `attendance_group_schedule`
+│   ├── attendance-period/          # CRUD master `attendance_period`
+│   ├── attendance-reason/          # CRUD master `attendance_reason`
+│   ├── global-setting/             # List + update `global_setting` blok id 7000-7999 (TANPA create/delete)
 │   ├── home/                       # Dashboard home (task/case/CR kanban + sorting)
 │   └── user-login-history/         # Riwayat login
 ├── modules-clients/                # API khusus CLIENT (dimount di /api/client-portal/*)
@@ -138,6 +148,7 @@ server/
 │   └── ticket-categories/          # Kategori ticket (tree parent → children)
 ├── scripts/
 │   ├── seed-dummy-data.js          # Seed admin + client demo (npm run seed:dummy)
+│   ├── seed-leave-request.js       # Seed leave_request + leave_request_day dummy (npm run seed:leave)
 │   └── seed-attendance.js          # Seed data attendance dummy (~40 baris; manual, belum ada npm script)
 ├── uploads/                        # Hasil multer, disajikan statis di /uploads
 ├── .env / .env.example
@@ -149,6 +160,7 @@ server/
 > Modul `project-master` di-versi lama sudah dipecah menjadi modul `project` + modul `product-master`.
 > `modules-clients/` adalah **salinan terpisah** untuk kebutuhan client portal — bukan symlink/alias dari `modules/`. Saat mengubah logika transaksi (mis. aturan tutup case + `ticket_balance`), **cek keduanya**.
 > Migrasi SQL rich content Task: `AI-AGENT/migration-ticket-rich-content.sql` — jalankan **sekali** sebelum memakai endpoint `/api/ticket/:id/content/*`.
+> Migrasi kolom `presence` untuk 5 tabel master attendance: `AI-AGENT/migration-attendance-master.sql` — jalankan **sekali** sebelum memakai endpoint `/api/attendance-group*`, `/api/attendance-period`, `/api/attendance-reason` (tanpa kolom itu semua query master attendance gagal `Unknown column 'presence'`).
 
 
 ---
@@ -273,7 +285,8 @@ updateBy   ... NOT NULL DEFAULT 1,
 | `user_auth_level` | smallint AI | `name`, `status` |
 | `user_type` | smallint AI | `id`=1 Internal, `id`=2 External |
 | `user_access_right` | int AI | `authLevelId`, `moduleId`, flag CRUD `c`/`r`/`u`/`d`, `status` |
-| `global_setting` | int AI | `name`, `value`, `note`. **Tidak punya `presence`** — read/update only |
+| `global_setting` | int AI | `name`, `value`, `note`. **Tidak punya `presence`** — read/update only. Id 7000–7999 = setting aplikasi/absensi, dikelola `modules/global-setting` (lihat seksi **Global Setting**) |
+| `leave_type` | int AI | **snake_case di DB dev** (dump lama: `leavetype`). `code`, `name`, `deductBalance`, `isPaid`, `requireAttachment`, `allowHalfDay`, `minNoticeDays`, `sortOrder`, `status`. **Tidak punya `presence`** |
 | `rating` | int AI | `name`, `status` |
 | `ticket_type` | int AI | `id`=1 Task, `id`=2 Case, `id`=3 Change Request (CR) |
 | `ticket_status` | int AI | `task`, `issues`, `cr` (flag per tipe), `finish`, `color`. **Punya `presence`** |
@@ -520,6 +533,60 @@ sorting MEDIUMINT(9) DEFAULT 999, presence TINYINT(2) DEFAULT 1, audit (varchar)
 ```
 > **Juga di-auto-create** via `checklist.service.js` → `ensureChecklistTable()` (DDL duplikat). Skema di `master-table.sql` (sekitar baris 908) **sudah ada** — jaga agar keduanya tetap sama.
 
+### Tabel Master — Attendance (BARU)
+
+> ⚠️ Kelima tabel ini **tidak punya `presence`** di dump `master-table.sql`. Kolom `presence TINYINT(2) NOT NULL DEFAULT 1` ditambahkan lewat **`AI-AGENT/migration-attendance-master.sql`** — wajib dijalankan sebelum endpoint master attendance dipakai. Semuanya hanya punya `status` (flag aktif/non-aktif yang di-set user), berbeda dari `presence` (soft delete oleh endpoint DELETE).
+> ⚠️ `inputBy`/`updateBy` bertipe **varchar(50)** → diisi `user.id` (contoh `USR-7016F01D`), fallback `'1'` bila tanpa token (dev).
+
+#### `attendance_group`
+```sql
+id INT AI PK, code VARCHAR(50) UNIQUE, name VARCHAR(250), note VARCHAR(500),
+status TINYINT(2) DEFAULT 1, presence TINYINT(2) DEFAULT 1, audit...
+```
+> `code` **UNIQUE** untuk seluruh baris (termasuk soft-deleted). Saat create dengan `code` milik baris `presence = 0`, service **mengaktifkan kembali** baris lama (bukan insert baru) agar tidak melanggar UNIQUE.
+> Delete ditolak `409` bila masih ada `attendance_group_member` aktif; schedule aktif milik group ikut di-soft-delete (transaksional).
+
+#### `attendance_group_member`
+```sql
+id INT AI PK, groupId INT, userId VARCHAR(250), approverUserId VARCHAR(250) NULL,
+validFrom DATE DEFAULT '2025-01-01', validTo DATE NULL, status TINYINT(2) DEFAULT 1,
+presence TINYINT(2) DEFAULT 1, audit...
+```
+> `validTo = NULL` = masih aktif. Create menolak (`409`) bila user sudah punya baris **aktif** (`validTo IS NULL`) pada group yang sama.
+> `groupId` & `userId` divalidasi ke `attendance_group` / `user` yang `presence = 1` (gagal → `400`). `approverUserId` opsional.
+> `validFrom` kosong → `CURDATE()`.
+
+#### `attendance_group_schedule`
+```sql
+id INT AI PK, groupId INT, name VARCHAR(100),
+validFrom DATE NULL, validTo DATE NULL, workDays VARCHAR(20) DEFAULT '1,2,3,4,5',
+startTime TIME DEFAULT '08:30:00', endTime TIME DEFAULT '17:30:00',
+graceUntilTime TIME DEFAULT '09:00:00', latestEndTime TIME DEFAULT '18:00:00',
+requiredMinutes SMALLINT DEFAULT 540, breakMinutes SMALLINT DEFAULT 60,
+status TINYINT(2) DEFAULT 1, presence TINYINT(2) DEFAULT 1, audit...
+```
+> `workDays` = ISO weekday dipisah koma (`1`=Mon … `7`=Sun); service menormalkan `'5,1,3'` → `'1,3,5'` dan menolak angka di luar 1–7.
+> Jam dinormalkan ke `HH:MM:SS` (menerima `HH:MM`). Urutan `endTime` vs `startTime` **tidak** dipaksa (shift malam / lintas hari dibiarkan).
+
+#### `attendance_period`
+```sql
+id INT AI PK, periodCode VARCHAR(7) UNIQUE, startDate DATE, endDate DATE,
+isClosed TINYINT(1) DEFAULT 0, closedBy VARCHAR(50) DEFAULT '', closedDate DATETIME NULL,
+presence TINYINT(2) DEFAULT 1, audit...
+```
+> `periodCode` format `YYYY-MM` (mis. `2026-12`); bila kosong diturunkan dari `startDate`. UNIQUE untuk seluruh baris → create dengan kode milik baris soft-deleted akan mengaktifkan kembali baris lama.
+> `isClosed` = 1 → `closedBy` diisi actor & `closedDate = NOW()`; kembali ke 0 → keduanya direset. Delete periode `isClosed = 1` ditolak `409` (buka dulu).
+> Tidak ada validasi overlap antar periode (belum diperlukan).
+
+#### `attendance_reason`
+```sql
+id INT AI PK, name VARCHAR(250),
+requireNote TINYINT(1) DEFAULT 0, sortOrder SMALLINT DEFAULT 0,
+status TINYINT(2) DEFAULT 1, presence TINYINT(2) DEFAULT 1, audit...
+```
+> Kolom `category` **sudah dihapus** (`AI-AGENT/migration-remove-attendance-reason-category.sql`) — daftar reason kini flat, tidak ada lagi alias `categoryName` maupun filter `?category=`.
+> `requireNote = 1` dipakai untuk alasan "Other" (wajib isi keterangan).
+
 ### Nilai Default Hard-coded di Kode
 
 | Konstanta | Nilai | Lokasi |
@@ -565,6 +632,10 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 | `/api/adminReport` · `/api/verification` | `modules/admin-report` · `modules/verification` | Admin Report · Verification |
 | `/api/client-ticket` | `modules/client-ticket` | Client Ticket — Staff |
 | `/api/checklist` · `/api/attendance` · `/api/home` | modul masing-masing | Checklist · Attendance · Home |
+| `/api/attendance-group` · `/api/attendance-group-member` · `/api/attendance-group-schedule` | `modules/attendance-group*` | **Master data attendance** (5 modul terpisah) |
+| `/api/attendance-period` · `/api/attendance-reason` | `modules/attendance-period` · `modules/attendance-reason` | **Master data attendance** (lanjutan) |
+| `/api/global-setting` | `modules/global-setting` | **Global Setting** `global_setting` id 7000–7999 (list + update saja) |
+| `/api/leave-request` | `modules/leave-request` | **Leave Request** `leave_request` (list + detail + lookup leave type + approve/reject pending) |
 | `/api/client-portal/{cases,change-requests,projects,client-ticket,rating,ticket-balance,master,ticket-categories}` | `modules-clients/*` | **Client Portal** |
 | `/api/uploads` | static (`server/uploads/`) | Upload File |
 
@@ -713,7 +784,7 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 ### User (`modules/user`)
 | Method | Endpoint | Keterangan |
 |---|---|---|
-| GET | `/api/user` | List users |
+| GET | `/api/user` | List users (+ `clientName`, `userAuthLevel`, `attendanceGroupCode`, `attendanceGroupName`) |
 | GET | `/api/user/:id` | Detail user |
 | GET | `/api/user/:id/products` | Product yang di-assign ke user (`user_product`) |
 | GET | `/api/user/:id/projects` | Project yang melibatkan user (`project_users`) |
@@ -727,6 +798,9 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 
 > **Soft delete user**: set `presence = 0`, `status = 0`, dan email diacak jadi `delete.<RANDOM>.<EMAIL_LAMA>` (agar tidak bentrok dengan UNIQUE email).
 > **Soft delete client** cascade ke seluruh external user terkait dengan rule yang sama.
+> **Group user di `/api/user`**: `listUsers` melakukan `LEFT JOIN attendance_group ag ON u.attendanceGroupId = ag.id AND ag.presence = 1`
+> sehingga response memuat `attendanceGroupCode`/`attendanceGroupName` (`null` bila `attendanceGroupId = 0`/`NULL`
+> atau group-nya sudah soft-deleted). Relasi membership memakai `user.attendanceGroupId`, bukan `attendance_group_member`.
 
 ### User Login History (`modules/user-login-history`)
 | Method | Endpoint | Keterangan |
@@ -959,6 +1033,176 @@ Pola: **JSON = sumber kebenaran**, HTML selalu dihasilkan server (client HTML ti
 > ⚠️ `check-in` menolak (400 `You are already checked in...`) bila masih ada check-in terbuka; `check-out` menolak (400 `You have not checked in yet.`) bila tidak ada check-in terbuka. Satu check-out hanya menutup record check-in **terakhir** yang masih terbuka.
 > ⚠️ Ambang telat & jam normal pulang hard-coded di `attendance.service.js`: `LATE_THRESHOLD = '08:15:00'`, `END_HOURS = '17:00:00'`.
 
+### Attendance Master (`modules/attendance-group*`, `attendance-period`, `attendance-reason`)
+
+> 5 tabel master = **5 modul & 5 controller terpisah** (keputusan produk: jangan digabung dalam satu
+> controller generik). Semua memakai `middlewares/auth` dan soft delete `presence = 0`.
+> Validasi/normalisasi memakai `helpers/attendanceMaster.js`.
+
+| Modul (prefix) | Tabel | Filter list (`GET /`) |
+|---|---|---|
+| `attendance-group` | `attendance_group` | `status`, `keyword` (code/name/note) |
+| `attendance-group-member` | `attendance_group_member` | `groupId`, `userId`, `approverUserId`, `status`, `validOn=YYYY-MM-DD`, `activeOnly=1`, `keyword` |
+| `attendance-group-schedule` | `attendance_group_schedule` | `groupId`, `status`, `keyword` (name/group) |
+| `attendance-period` | `attendance_period` | `isClosed`, `year=YYYY`, `keyword` |
+| `attendance-reason` | `attendance_reason` | `status`, `keyword` (name) |
+
+Pola endpoint (sama untuk kelima modul):
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/<prefix>` | List, urut sesuai tabel (lihat di bawah) |
+| GET | `/api/<prefix>/:id` | Detail; `404` bila tidak ada / `presence = 0` |
+| POST | `/api/<prefix>` | Create → `201`; field wajib ditandai `*` |
+| PUT | `/api/<prefix>/:id` | Update parsial (hanya field yang dikirim); tanpa field valid → `400` |
+| DELETE | `/api/<prefix>/:id` | Soft delete (`presence = 0`) → `{ id }` |
+
+| Prefix | Urutan list | Field create / editable |
+|---|---|---|
+| `/attendance-group` | `code`, `id` | `code*` (unik), `name*`, `note`, `status` |
+| `/attendance-group-member` | `groupCode`, `userId`, `id` | `groupId*`, `userId*`, `approverUserId`, `validFrom`, `validTo`, `status` |
+| `/attendance-group-schedule` | `groupCode`, `validFrom`, `id` | `groupId*`, `name`, `workDays`, `startTime`, `endTime`, `graceUntilTime`, `latestEndTime`, `requiredMinutes`, `breakMinutes`, `validFrom`, `validTo`, `status` |
+| `/attendance-period` | `startDate DESC`, `id DESC` | `periodCode` (auto dari `startDate`), `startDate*`, `endDate*`, `isClosed` |
+| `/attendance-reason` | `sortOrder`, `id` | `name*`, `requireNote` (0/1), `sortOrder`, `status` |
+
+```json
+// POST /api/attendance-group
+{ "code": "SHIFT-1", "name": "Shift 1", "note": "Regu pagi", "status": 1 }
+
+// POST /api/attendance-group-member
+{ "groupId": 1, "userId": "USR-7016F01D", "approverUserId": "USR-088FDE72", "validFrom": "2026-12-01", "validTo": null }
+
+// POST /api/attendance-group-schedule
+{ "groupId": 1, "name": "Normal", "workDays": "1,2,3,4,5", "startTime": "08:30", "endTime": "17:30",
+  "graceUntilTime": "09:00", "latestEndTime": "18:00", "requiredMinutes": 540, "breakMinutes": 60 }
+
+// POST /api/attendance-period  (periodCode opsional → diturunkan dari startDate)
+{ "periodCode": "2026-12", "startDate": "2026-11-25", "endDate": "2026-12-24", "isClosed": 0 }
+
+// POST /api/attendance-reason
+{ "name": "Traffic jam", "requireNote": 0, "sortOrder": 1, "status": 1 }
+```
+
+#### User di dalam group (`user.attendanceGroupId`)
+
+Relasi user ↔ group untuk aplikasi absen memakai **`user.attendanceGroupId = attendance_group.id`**
+(**bukan** `attendance_group_member`). Nilai `0`/`NULL` = user belum punya group, dan satu user
+hanya boleh berada di satu group (menambah user yang sudah punya group = memindahkannya).
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/attendance-group/:id/users` | User group (`presence = 1`); filter `keyword` (id/email/nama/division/position) |
+| GET | `/api/attendance-group/:id/users/available` | User internal (`userTypeId = 1`) yang **belum** di group ini + `currentGroupCode`/`currentGroupName` (badge group lama) |
+| POST | `/api/attendance-group/:id/users` | Body `{ "userIds": [...] }` → set `attendanceGroupId = :id` (bulk) |
+| DELETE | `/api/attendance-group/:id/users/:userId` | Set `attendanceGroupId = 0` (keluarkan user dari group) |
+
+```json
+// POST /api/attendance-group/1/users
+{ "userIds": ["USR-7016F01D", "USR-088FDE72"] }
+```
+
+> ⚠️ `user.id` bertipe **varchar** (`USR-XXXXXXXX`) — id dikirim sebagai string, bukan angka.
+> ⚠️ `user.inputBy`/`updateBy` bertipe **int**, jadi actor non-numerik dinormalkan ke `1`.
+> ⚠️ `400` bila `userIds` kosong / berisi id yang tidak dikenal / bukan user internal aktif;
+> `404` bila group tidak ada, atau user bukan member group tersebut saat DELETE.
+> ⚠️ `GET /attendance-group` dan `GET /attendance-group/:id` sekarang juga mengembalikan `userCount`
+> (jumlah `user.attendanceGroupId = g.id`); `memberCount` tetap menghitung `attendance_group_member`.
+
+> ⚠️ **Wajib jalankan `AI-AGENT/migration-attendance-master.sql`** dulu — kelima tabel belum punya kolom `presence`.
+> ⚠️ Kolom `user.attendanceGroupId` sudah ada di DB dev; untuk environment lain lihat `AI-AGENT/migration-user-attendance-group.sql`.
+> ⚠️ `attendance_group.code` & `attendance_period.periodCode` **UNIQUE**. Create dengan nilai milik baris yang sudah soft-deleted akan **mengaktifkan kembali baris lama** (bukan insert baru, agar tidak `ER_DUP_ENTRY`). Duplikat dengan baris aktif → `409`.
+> ⚠️ `DELETE /attendance-group/:id` → `409` bila masih ada member aktif **atau** masih dipakai user (`user.attendanceGroupId = id`); schedule aktif group tersebut ikut di-soft-delete.
+> ⚠️ `DELETE /attendance-period/:id` → `409` bila `isClosed = 1` (buka dulu lewat `PUT { "isClosed": 0 }`).
+> ⚠️ `POST/PUT /attendance-group-member` memvalidasi `groupId` ke `attendance_group` aktif dan `userId`/`approverUserId` ke `user` aktif (`400` bila tidak ada), serta menolak member aktif ganda (`validTo IS NULL`) pada group yang sama (`409`).
+> ⚠️ Response `attendance-group-member` menyertakan `groupCode`, `groupName`, `userName`, `userEmail`, `approverUserName` (hasil JOIN); `attendance-group` menyertakan `memberCount`, `scheduleCount`, & `userCount`.
+
+
+### Global Setting (`modules/global-setting`)
+
+> Modul khusus tabel `global_setting` **blok id 7000 s/d 7999** (Start/Close Hour, cutoff periode absen,
+> reminder check-in/out, batas koreksi, kuota cuti). Keputusan produk: **hanya boleh update** —
+> tidak ada `POST`/`DELETE`, jadi data tidak bisa ditambah/dihapus dari UI.
+> `name` bersifat **read-only** karena dipakai kode sebagai kunci pembacaan konfigurasi.
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/global-setting` | List baris `id >= 7000 AND id < 8000`, urut `id ASC`; filter `keyword` (name/note) |
+| GET | `/api/global-setting/:id` | Detail; `404` bila id di luar rentang atau baris tidak ada |
+| PUT | `/api/global-setting/:id` | Update parsial **hanya** `value` / `note`; tanpa field valid → `400`; `name` berbeda → `400` `Field name is read-only` |
+
+```json
+// PUT /api/global-setting/7005
+{ "value": "10", "note": "Kirim warning bila belum check in 10 menit setelah jam masuk" }
+// → 200 { "id": 7005, "name": "attRemindCheckInMinutes", "value": "10", ... }
+```
+
+> ⚠️ Endpoint `POST`/`DELETE` ke prefix ini menghasilkan `404` (route memang tidak didaftarkan).
+> ⚠️ Kolom `inputBy`/`updateBy` bertipe **smallint**, sedangkan `req.user.id` bertipe `USR-...`;
+> `updateBy` diisi `1` bila id actor tidak numerik (pola sama dengan `modules/master`).
+> ⚠️ Baris `global_setting` di luar blok 7000–7999 (mis. id 10 `digit`) **tidak** dikelola modul ini —
+> gunakan `/api/master/global-setting` (generic master) untuk itu.
+
+### Leave Request (`modules/leave-request`)
+
+> **List/detail + keputusan approver.** Modul menyediakan `GET` (list, detail, lookup jenis cuti)
+> dan `PUT` untuk approve/reject pengajuan **pending**. **Tidak ada** `POST`/`DELETE` — pengajuan
+> dibuat oleh aplikasi absen karyawan, halaman `absen-admin` hanya menampilkan & memutuskan.
+> Semua endpoint memakai `middlewares/auth`, tanpa cek `moduleId`/access right.
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/leave-request` | List pengajuan (join `user` & `leave_type`); filter di bawah; urut `dateFrom DESC, id DESC`, `LIMIT 1000` |
+| GET | `/api/leave-request/leave-types` | Lookup `leave_type` untuk dropdown (`status`, `keyword`); urut `sortOrder`, `id`. **Wajib didaftarkan sebelum `/:id`** |
+| GET | `/api/leave-request/:id` | Detail satu pengajuan + array `days` dari `leave_request_day`; `404` bila tidak ada, `400` bila id bukan integer ≥ 1 |
+| PUT | `/api/leave-request/:id/approve` | Setujui pengajuan pending → `status = 2`; body `{ "note": "..." }` (opsional, max 500) → `approvalNote` |
+| PUT | `/api/leave-request/:id/reject` | Tolak pengajuan pending → `status = 3`; body sama dengan approve |
+
+Aturan aksi approve/reject (`leaveRequestService.decideLeaveRequest`):
+
+- Hanya `status = 1` (pending). Status lain → `400` `"Leave request #<id> is already <pending|approved|rejected|cancelled>"`.
+- `approvedBy` & `updateBy` = `req.user.id` dari token (`getActorId`, fallback `'1'`), `approvedDate`/`updateDate` = `NOW()`.
+- `approvedDate` dipakai sebagai **tanggal keputusan** untuk approve maupun reject; alasan reject masuk `approvalNote`.
+- `UPDATE ... WHERE id = ? AND status = 1` + cek `affectedRows` → `409` bila pengajuan sudah diproses user lain (race).
+- `404` bila id tidak ada; `400` bila id bukan integer ≥ 1 atau `note` > 500 karakter.
+- ⚠️ `leave_balance_ledger` **tidak** disentuh (modul saldo cuti belum ada).
+
+Filter list `GET /api/leave-request`:
+
+| Query | Keterangan |
+|---|---|
+| `userId` | Exact match `leave_request.userId` (varchar `USR-...`) |
+| `status` | `1` pending · `2` approved · `3` rejected · `4` cancelled. Di luar 1–4 → `400` |
+| `leaveTypeId` | Integer ≥ 1 → `400` bila bukan angka |
+| `dateFrom` / `dateTo` | `YYYY-MM-DD` (**overlap**): `dateTo >= dateFrom` dan `dateFrom <= dateTo`. Format salah → `400` |
+| `keyword` | LIKE pada `userId`, nama user, `leave_type.name`, `leave_type.code`, `reason` |
+
+Response list memuat kolom `leave_request` + hasil join: `userName`, `userEmail`, `userDivision`,
+`userPosition`, `leaveTypeCode`, `leaveTypeName`, `approverName` (dari `user` sebagai approver).
+Detail menambahkan `days: [{ id, requestId, userId, leaveDate, dayValue }]`.
+
+```json
+// GET /api/leave-request?status=1&dateFrom=2026-12-01&dateTo=2026-12-31
+{ "status": true, "message": "Leave request list fetched", "data": [
+  { "id": 1, "userId": "USR-7016F01D", "userName": "Budi Santoso", "leaveTypeId": 1,
+    "leaveTypeCode": "ANNUAL", "leaveTypeName": "Annual Leave", "dateFrom": "2026-12-21",
+    "dateTo": "2026-12-22", "totalDays": "2.0", "status": 1, "approverName": null, "days": null }
+] }
+```
+
+> 🧪 **Data dummy untuk demo UI**: `cd server; npm run seed:leave`
+> (`scripts/seed-leave-request.js`) → 10 pengajuan + 25 baris `leave_request_day`
+> (status 1–4, termasuk 0.5 & 1.5 hari, sebagian dengan attachment). Marker data:
+> `inputBy`/`updateBy` = `'SEED-DUMMY'`; script menghapus data dummy lama dulu, jadi aman
+> dijalankan berulang.
+> ⚠️ Nama tabel di DB dev **snake_case**: `leave_request`, `leave_request_day`, `leave_type`
+> (dump `master-table.sql` masih memakai `leaverequest` / `leaverequestday` / `leavetype`).
+> Tulis query baru dengan nama snake_case.
+> ⚠️ `leave_request` **tidak punya kolom `presence`** → tidak ada soft delete di modul ini.
+> `status` adalah status pengajuan, **bukan** flag aktif.
+> ⚠️ Aksi **cancel** pengajuan belum ada (hanya approve/reject). Bila nanti ditambahkan —
+> atau bila approve harus memotong saldo — isi `leave_balance_ledger` (`entryType`, `entryDate`,
+> `periodYear`) di transaksi yang sama dengan update `leave_request`.
+
 ### Checklist (`modules/checklist`)
 | Method | Endpoint | Keterangan |
 |---|---|---|
@@ -1188,6 +1432,7 @@ Diinisialisasi inline di `server.js` (tidak ada folder `socket/`), dengan `cors.
 | 🟢 Rendah | `console.log` debug tersisa di beberapa service/controller | `server.js`, `modules/*`, `modules-clients/*` |
 | 🟢 Rendah | `saltRounds = 4` lemah untuk produksi | `user.service.js` |
 | 🟢 Rendah | `scripts/seed-attendance.js` belum terdaftar di `package.json` | `package.json` |
+| 🟡 Sedang | 5 tabel master attendance hanya punya `status` di dump; kolom `presence` (soft delete) ditambahkan lewat migrasi terpisah dan **belum** ada di `master-table.sql` | `AI-AGENT/migration-attendance-master.sql` |
 
 ---
 
@@ -1198,6 +1443,7 @@ Diinisialisasi inline di `server.js` (tidak ada folder `socket/`), dengan `cors.
 | `npm start` | Jalankan server (`node server.js`) |
 | `npm run dev` | Jalankan dengan nodemon |
 | `npm run seed:dummy` | Seed data dummy (admin + client demo) |
+| `npm run seed:leave` | Seed 10 `leave_request` + 25 `leave_request_day` dummy untuk halaman `/leave/request` (marker `inputBy`/`updateBy` = `SEED-DUMMY`, aman dijalankan berulang) |
 | `node scripts/seed-attendance.js` | Seed data attendance dummy (~40 baris); **belum** terdaftar di `package.json` |
 | `npm test` | **Belum diimplementasikan** (selalu exit 1) |
 
@@ -1234,5 +1480,6 @@ Dummy login hasil seed:
 | `AI-AGENT/todo-list-server.md` | Todo list per phase |
 | `AI-AGENT/master-table.sql` | DDL + data master & transaksi |
 | `AI-AGENT/alterTable.sql` | DDL tambahan (`ticket_solution_time` + modul `7001 Attendance`) |
+| `AI-AGENT/migration-attendance-master.sql` | Migrasi kolom `presence` untuk 5 tabel master attendance (group, member, schedule, period, reason) |
 | `AI-AGENT/flowchard.drawio` | Diagram alur (CASES / TASK) |
 | `server/README.md` | README ringkas backend |
