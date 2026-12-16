@@ -73,6 +73,14 @@ async function listLeaveRequests(filters = {}) {
     params.push(normalizeInt(status, 'status', { min: 1, max: 4 }));
   }
 
+  // `excludeStatus` dipakai halaman riwayat (absen-admin): semua pengajuan yang
+  // **sudah diproses** (status != 1). Tetap divalidasi 1–4 seperti `status`.
+  const excludeStatus = toText(filters.excludeStatus);
+  if (excludeStatus) {
+    conditions.push('lr.status <> ?');
+    params.push(normalizeInt(excludeStatus, 'excludeStatus', { min: 1, max: 4 }));
+  }
+
   const leaveTypeId = toText(filters.leaveTypeId);
   if (leaveTypeId) {
     conditions.push('lr.leaveTypeId = ?');

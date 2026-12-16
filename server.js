@@ -58,6 +58,10 @@ const attendanceGroupMemberRoutes = require('./modules/attendance-group-member/a
 const attendanceGroupScheduleRoutes = require('./modules/attendance-group-schedule/attendance-group-schedule.route');
 const attendancePeriodRoutes = require('./modules/attendance-period/attendance-period.route');
 const attendanceReasonRoutes = require('./modules/attendance-reason/attendance-reason.route');
+// Master data hari libur nasional / cuti bersama (tabel `holiday`).
+const holidayRoutes = require('./modules/holiday/holiday.route');
+// Warning attendance (tabel `attendance_warning`) — dibaca admin, diisi app mobile (nyusul).
+const attendanceWarningRoutes = require('./modules/attendance-warning/attendance-warning.route');
 const globalSettingRoutes = require('./modules/global-setting/global-setting.route');
 // Leave request (tabel `leave_request`) — list + detail, read-only.
 const leaveRequestRoutes = require('./modules/leave-request/leave-request.route');
@@ -119,6 +123,8 @@ app.use(`${PREFIX_SERVER}/attendance-group-member`, attendanceGroupMemberRoutes)
 app.use(`${PREFIX_SERVER}/attendance-group-schedule`, attendanceGroupScheduleRoutes);
 app.use(`${PREFIX_SERVER}/attendance-period`, attendancePeriodRoutes);
 app.use(`${PREFIX_SERVER}/attendance-reason`, attendanceReasonRoutes);
+app.use(`${PREFIX_SERVER}/holiday`, holidayRoutes);
+app.use(`${PREFIX_SERVER}/attendance-warning`, attendanceWarningRoutes);
 app.use(`${PREFIX_SERVER}/global-setting`, globalSettingRoutes);
 app.use(`${PREFIX_SERVER}/leave-request`, leaveRequestRoutes);
 app.use(`${PREFIX_SERVER}/home`, homeRoutes);

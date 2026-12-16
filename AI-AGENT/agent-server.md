@@ -19,6 +19,8 @@
 - ✅ **Selesai**: **Master data attendance** — `attendance_group`, `attendance_group_member`, `attendance_group_schedule`, `attendance_period`, `attendance_reason`. Setiap tabel punya **modul + controller + route sendiri** (`modules/attendance-group*`, `modules/attendance-period`, `modules/attendance-reason`) dengan CRUD penuh dan soft delete `presence = 0`.
 - ✅ **Selesai**: **Global Setting** (`modules/global-setting`) — list + update baris `global_setting` **hanya blok id 7000–7999**. **Tanpa create/delete** (permintaan produk: data hanya boleh diubah), hanya `value` & `note` yang editable.
 - ✅ **Selesai**: **Leave Request** (`modules/leave-request`) — tabel `leave_request`: list (join `user` & `leave_type`), detail + rincian hari (`leave_request_day`), lookup jenis cuti, dan **keputusan approver** (`PUT /:id/approve` & `PUT /:id/reject`, hanya untuk pengajuan **pending**). **Tanpa** `POST`/`DELETE` (pengajuan dibuat aplikasi absen karyawan).
+- ✅ **Selesai**: **Holiday** (`modules/holiday`) — CRUD tabel `holiday` (hari libur nasional, cuti bersama, libur perusahaan, hari kerja khusus). Tabel tidak punya `presence` → `DELETE` hard delete; `holidayDate` UNIQUE → duplikat `409`. Belum dipakai perhitungan hari kerja rekap attendance.
+- ✅ **Selesai**: **Attendance Warning** (`modules/attendance-warning`) — tabel `attendance_warning` (`userId`, `workDate`, `warningType` 1–4, `message`, `isRead`, `readDate`). List + summary + detail + create (`POST`, disiapkan untuk app mobile/scheduler) + mark-read (`PUT /:id/read`, idempoten). **Tanpa `DELETE`** (tabel tanpa `presence`; warning = riwayat). Pengirim warning (mobile/cron) belum ada.
 - 🟡 **Sebagian**: Socket.io — hanya event `connected` & `notification`. Realtime per-ticket **belum** diimplementasikan.
 - ⏳ **Belum ada**: refresh token / blacklisting token, unit test, pagination server-side, validasi `express-validator` di modul selain auth.
 
@@ -134,6 +136,8 @@ server/
 │   ├── attendance-group-schedule/  # CRUD master `attendance_group_schedule`
 │   ├── attendance-period/          # CRUD master `attendance_period`
 │   ├── attendance-reason/          # CRUD master `attendance_reason`
+│   ├── holiday/                    # CRUD master `holiday` (hari libur / cuti bersama)
+│   ├── attendance-warning/         # Warning attendance (list/summary/detail + create + mark-read; TANPA delete)
 │   ├── global-setting/             # List + update `global_setting` blok id 7000-7999 (TANPA create/delete)
 │   ├── home/                       # Dashboard home (task/case/CR kanban + sorting)
 │   └── user-login-history/         # Riwayat login
@@ -635,6 +639,8 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 | `/api/attendance-group` · `/api/attendance-group-member` · `/api/attendance-group-schedule` | `modules/attendance-group*` | **Master data attendance** (5 modul terpisah) |
 | `/api/attendance-period` · `/api/attendance-reason` | `modules/attendance-period` · `modules/attendance-reason` | **Master data attendance** (lanjutan) |
 | `/api/global-setting` | `modules/global-setting` | **Global Setting** `global_setting` id 7000–7999 (list + update saja) |
+| `/api/holiday` | `modules/holiday` | **Holiday** `holiday` (CRUD hari libur nasional / cuti bersama) |
+| `/api/attendance-warning` | `modules/attendance-warning` | **Attendance Warning** `attendance_warning` (list/summary/detail + create + mark-read; tanpa delete) |
 | `/api/leave-request` | `modules/leave-request` | **Leave Request** `leave_request` (list + detail + lookup leave type + approve/reject pending) |
 | `/api/client-portal/{cases,change-requests,projects,client-ticket,rating,ticket-balance,master,ticket-categories}` | `modules-clients/*` | **Client Portal** |
 | `/api/uploads` | static (`server/uploads/`) | Upload File |
@@ -1142,6 +1148,75 @@ hanya boleh berada di satu group (menambah user yang sudah punya group = meminda
 > ⚠️ Baris `global_setting` di luar blok 7000–7999 (mis. id 10 `digit`) **tidak** dikelola modul ini —
 > gunakan `/api/master/global-setting` (generic master) untuk itu.
 
+### Holiday (`modules/holiday`)
+
+> CRUD master **hari libur** (`holiday`) — libur nasional, cuti bersama, libur perusahaan,
+> dan hari kerja khusus (masuk di akhir pekan). Semua endpoint memakai `middlewares/auth`,
+> validasi/normalisasi memakai `helpers/attendanceMaster.js`.
+> Tabel `holiday` **tidak punya kolom `presence`** → `DELETE` = **hard delete**.
+> `holidayDate` **UNIQUE** (`uqHolidayDate`) → tanggal duplikat dibalas `409`.
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/holiday` | List urut `holidayDate ASC, id ASC`; filter `status`, `dayType`, `deductLeave`, `year=YYYY`, `keyword` (name/note) |
+| GET | `/api/holiday/:id` | Detail; `404` bila tidak ada, `400` bila id bukan integer ≥ 1 |
+| POST | `/api/holiday` | Create → `201`; `holidayDate*` (`YYYY-MM-DD`), `name*` (max 250), `dayType` (1–4, default 1), `deductLeave` (0/1), `note` (max 500), `status` (0/1) |
+| PUT | `/api/holiday/:id` | Update parsial; tanpa field valid → `400`; tanggal bentrok baris lain → `409` |
+| DELETE | `/api/holiday/:id` | Hard delete → `{ id }` |
+
+`dayType`: `1` libur nasional, `2` cuti bersama, `3` libur perusahaan, `4` hari kerja khusus.
+`deductLeave = 1` menandai libur yang memotong saldo cuti (umumnya cuti bersama).
+
+```json
+// POST /api/holiday
+{ "holidayDate": "2026-12-25", "name": "Christmas Day", "dayType": 1,
+  "deductLeave": 0, "note": "", "status": 1 }
+// → 201 { "id": 1, "holidayDate": "2026-12-25", "name": "Christmas Day", ... }
+```
+
+> ⚠️ Data seed: `2026-12-25 Christmas Day` dan `2027-01-01 New Year's Day` (`dayType = 1`).
+> ⚠️ `inputBy`/`updateBy` bertipe `varchar(50)` → diisi `req.user.id` (fallback `'1'`).
+> ⚠️ `dayType` di luar 1–4 → `400 Field dayType must be at most 4`; tanggal tidak valid
+> (mis. `2099-02-30`) → `400 Field holidayDate is not a valid date`.
+> ⚠️ Modul ini **belum** dipakai perhitungan hari kerja rekap attendance (`workingDaysInRange`
+> masih mengecualikan Sabtu/Minggu saja).
+
+### Attendance Warning (`modules/attendance-warning`)
+
+> Peringatan untuk karyawan pada tabel `attendance_warning`:
+> `warningType` `1` = belum check in, `2` = telat, `3` = belum check out, `4` = jam kerja kurang.
+> Semua endpoint memakai `middlewares/auth`, validasi/normalisasi memakai
+> `helpers/attendanceMaster.js`.
+> Tabel **tidak punya kolom `presence`** → modul ini **tidak menyediakan `DELETE`**
+> (warning adalah riwayat peringatan).
+> **Pembuat warning (app mobile / scheduler) belum ada** — `POST` dan `PUT /:id/read`
+> baru disiapkan untuk dipakai nanti; halaman admin hanya membaca.
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/attendance-warning` | List (join `user` → `userName`, `userEmail`, `userDivision`, `userPosition`); filter di bawah; urut `workDate DESC, createdDate DESC, id DESC`, `LIMIT 1000` |
+| GET | `/api/attendance-warning/summary` | Ringkasan filter yang sama → `{ total, read, unread, notCheckedIn, late, notCheckedOut, insufficientHours }`. **Wajib didaftarkan sebelum `/:id`** |
+| GET | `/api/attendance-warning/:id` | Detail; `404` bila tidak ada, `400` bila id bukan integer ≥ 1 |
+| POST | `/api/attendance-warning` | Create → `201`; `userId*` (max 250, harus ada di tabel `user` → `404` bila tidak), `workDate*` (`YYYY-MM-DD`), `warningType` (1–4, default 1), `message` (max 500). `isRead = 0`, `readDate = NULL`, `createdDate = NOW()` |
+| PUT | `/api/attendance-warning/:id/read` | Tandai dibaca → `isRead = 1`, `readDate = NOW()`. Idempoten: bila sudah dibaca, `readDate` lama tidak ditimpa |
+
+Filter list & summary: `userId`, `workDateFrom`/`workDateTo` (`YYYY-MM-DD`), `warningType` (1–4),
+`isRead` (0/1), `keyword` (`userId` / nama user / `message`).
+
+```json
+// POST /api/attendance-warning
+{ "userId": "USR-DE430887", "workDate": "2026-12-16", "warningType": 2,
+  "message": "Checked in 08:42 (late 12 minutes)" }
+// → 201 { "id": 7, "userId": "USR-DE430887", "userName": "Budi Santoso",
+//         "workDate": "2026-12-16", "warningType": 2, "isRead": 0, "readDate": null, ... }
+```
+
+> ⚠️ UNIQUE `uqUserDateType` (`userId`, `workDate`, `warningType`) → duplikat dibalas `409`
+> `"Warning type <n> for user '<userId>' on '<workDate>' already exists"` (dicek sebelum insert).
+> ⚠️ `warningType` di luar 1–4 → `400 Field warningType must be at most 4`; tanggal tidak valid
+> → `400 Field workDate is not a valid date`.
+> ⚠️ Warning belum dipakai halaman dashboard/rekap attendance — baru tampil di `/attendance/warning`.
+
 ### Leave Request (`modules/leave-request`)
 
 > **List/detail + keputusan approver.** Modul menyediakan `GET` (list, detail, lookup jenis cuti)
@@ -1172,6 +1247,7 @@ Filter list `GET /api/leave-request`:
 |---|---|
 | `userId` | Exact match `leave_request.userId` (varchar `USR-...`) |
 | `status` | `1` pending · `2` approved · `3` rejected · `4` cancelled. Di luar 1–4 → `400` |
+| `excludeStatus` | Kebalikan `status`: `lr.status <> ?`. Dipakai halaman riwayat `absen-admin` (`excludeStatus=1` → semua yang sudah diproses). Bisa digabung dengan `status` (mis. `excludeStatus=1&status=3` = hanya rejected). Di luar 1–4 → `400` |
 | `leaveTypeId` | Integer ≥ 1 → `400` bila bukan angka |
 | `dateFrom` / `dateTo` | `YYYY-MM-DD` (**overlap**): `dateTo >= dateFrom` dan `dateFrom <= dateTo`. Format salah → `400` |
 | `keyword` | LIKE pada `userId`, nama user, `leave_type.name`, `leave_type.code`, `reason` |
