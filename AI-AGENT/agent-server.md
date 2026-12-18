@@ -18,7 +18,8 @@
 - ✅ **Selesai**: **Rich content Task (Editor.js)** — draft JSON (`descriptionJson`/`taskSolutionJson`) + publish HTML ke kolom lama (`description`/`taskSolution`), endpoint `/api/ticket/:id/content/:field` (+ publish & upload gambar).
 - ✅ **Selesai**: **Master data attendance** — `attendance_group`, `attendance_group_member`, `attendance_group_schedule`, `attendance_period`, `attendance_reason`. Setiap tabel punya **modul + controller + route sendiri** (`modules/attendance-group*`, `modules/attendance-period`, `modules/attendance-reason`) dengan CRUD penuh dan soft delete `presence = 0`.
 - ✅ **Selesai**: **Global Setting** (`modules/global-setting`) — list + update baris `global_setting` **hanya blok id 7000–7999**. **Tanpa create/delete** (permintaan produk: data hanya boleh diubah), hanya `value` & `note` yang editable.
-- ✅ **Selesai**: **Leave Request** (`modules/leave-request`) — tabel `leave_request`: list (join `user` & `leave_type`), detail + rincian hari (`leave_request_day`), lookup jenis cuti, dan **keputusan approver** (`PUT /:id/approve` & `PUT /:id/reject`, hanya untuk pengajuan **pending**). **Tanpa** `POST`/`DELETE` (pengajuan dibuat aplikasi absen karyawan).
+- ✅ **Selesai**: **Leave Request** (`modules/leave-request`) — tabel `leave_request`: list (join `user` & `leave_type`), detail + rincian hari (`leave_request_day`), lookup jenis cuti, **pengajuan baru** (`POST /api/leave-request`, `userId` dari token; `totalDays` + `leave_request_day` dihitung dari hari kerja efektif, validasi notice/attachment/half-day/overlap/saldo), dan **keputusan approver** (`PUT /:id/approve` & `PUT /:id/reject`, hanya untuk pengajuan **pending**), plus ringkasan jatah cuti user login (`GET /api/leave-request/quota-summary` = `user.annualLeave` − `SUM(leave_request_day)` `archived = 0`). Approve pengajuan `deductBalance = 1` memotong saldo via `leave_balance_ledger` (`entryType = 2`) dalam transaksi yang sama. **Tanpa** `DELETE`/cancel.
+- ✅ **Selesai**: **Leave Balance** (`modules/leave-balance`) — baca saldo cuti per user/tahun dari `leave_balance_ledger` (`GET /api/leave-balance`, default user login, `periodYear` default tahun berjalan; fallback jatah `global_setting` 7008 `leaveAnnualQuota`).
 - ✅ **Selesai**: **Holiday** (`modules/holiday`) — CRUD tabel `holiday` (hari libur nasional, cuti bersama, libur perusahaan, hari kerja khusus). Tabel tidak punya `presence` → `DELETE` hard delete; `holidayDate` UNIQUE → duplikat `409`. Belum dipakai perhitungan hari kerja rekap attendance.
 - ✅ **Selesai**: **Attendance Warning** (`modules/attendance-warning`) — tabel `attendance_warning` (`userId`, `workDate`, `warningType` 1–4, `message`, `isRead`, `readDate`). List + summary + detail + create (`POST`, disiapkan untuk app mobile/scheduler) + mark-read (`PUT /:id/read`, idempoten). **Tanpa `DELETE`** (tabel tanpa `presence`; warning = riwayat). Pengirim warning (mobile/cron) belum ada.
 - 🟡 **Sebagian**: Socket.io — hanya event `connected` & `notification`. Realtime per-ticket **belum** diimplementasikan.
@@ -641,7 +642,8 @@ Urutan pendaftaran di `server.js` (relevan untuk debugging 404):
 | `/api/global-setting` | `modules/global-setting` | **Global Setting** `global_setting` id 7000–7999 (list + update saja) |
 | `/api/holiday` | `modules/holiday` | **Holiday** `holiday` (CRUD hari libur nasional / cuti bersama) |
 | `/api/attendance-warning` | `modules/attendance-warning` | **Attendance Warning** `attendance_warning` (list/summary/detail + create + mark-read; tanpa delete) |
-| `/api/leave-request` | `modules/leave-request` | **Leave Request** `leave_request` (list + detail + lookup leave type + approve/reject pending) |
+| `/api/leave-request` | `modules/leave-request` | **Leave Request** `leave_request` (list + detail + lookup leave type + quota summary + create + approve/reject pending) |
+| `/api/leave-balance` | `modules/leave-balance` | **Leave Balance** `leave_balance_ledger` (saldo cuti per user/tahun, baca saja) |
 | `/api/client-portal/{cases,change-requests,projects,client-ticket,rating,ticket-balance,master,ticket-categories}` | `modules-clients/*` | **Client Portal** |
 | `/api/uploads` | static (`server/uploads/`) | Upload File |
 
@@ -1219,18 +1221,53 @@ Filter list & summary: `userId`, `workDateFrom`/`workDateTo` (`YYYY-MM-DD`), `wa
 
 ### Leave Request (`modules/leave-request`)
 
-> **List/detail + keputusan approver.** Modul menyediakan `GET` (list, detail, lookup jenis cuti)
-> dan `PUT` untuk approve/reject pengajuan **pending**. **Tidak ada** `POST`/`DELETE` — pengajuan
-> dibuat oleh aplikasi absen karyawan, halaman `absen-admin` hanya menampilkan & memutuskan.
-> Semua endpoint memakai `middlewares/auth`, tanpa cek `moduleId`/access right.
+> **List/detail + pengajuan baru + keputusan approver.** Modul menyediakan `GET` (list, detail,
+> lookup jenis cuti), `POST` (karyawan mengajukan cuti/izin — dipakai aplikasi absen
+> `frontEnd/absen`), dan `PUT` untuk approve/reject pengajuan **pending**. Halaman `absen-admin`
+> hanya menampilkan & memutuskan. Semua endpoint memakai `middlewares/auth`, tanpa cek
+> `moduleId`/access right.
 
 | Method | Endpoint | Keterangan |
 |---|---|---|
 | GET | `/api/leave-request` | List pengajuan (join `user` & `leave_type`); filter di bawah; urut `dateFrom DESC, id DESC`, `LIMIT 1000` |
 | GET | `/api/leave-request/leave-types` | Lookup `leave_type` untuk dropdown (`status`, `keyword`); urut `sortOrder`, `id`. **Wajib didaftarkan sebelum `/:id`** |
+| POST | `/api/leave-request` | Buat pengajuan baru **untuk user login** (`req.user.id`); `201` + detail. Body & aturan di bawah |
 | GET | `/api/leave-request/:id` | Detail satu pengajuan + array `days` dari `leave_request_day`; `404` bila tidak ada, `400` bila id bukan integer ≥ 1 |
-| PUT | `/api/leave-request/:id/approve` | Setujui pengajuan pending → `status = 2`; body `{ "note": "..." }` (opsional, max 500) → `approvalNote` |
-| PUT | `/api/leave-request/:id/reject` | Tolak pengajuan pending → `status = 3`; body sama dengan approve |
+| GET | `/api/leave-request/quota-summary` | **Jatah cuti user login** (`req.user.id`): `user.annualLeave` − `SUM(leave_request_day.dayValue WHERE userId = ? AND archived = 0)`; lihat aturan di bawah. **Wajib didaftarkan sebelum `/:id`** |
+| PUT | `/api/leave-request/:id/approve` | Setujui pengajuan pending → `status = 2`; body `{ "note": "..." }` (opsional, max 500) → `approvalNote`. Bila `deductBalance = 1` → potong saldo (`leave_balance_ledger`, `entryType = 2`) |
+| PUT | `/api/leave-request/:id/reject` | Tolak pengajuan pending → `status = 3`; body sama dengan approve (tidak menyentuh saldo) |
+
+Aturan `POST /api/leave-request` (`leaveRequestService.createLeaveRequest`):
+
+```json
+// Body
+{ "leaveTypeId": 1, "dateFrom": "2026-12-21", "dateTo": "2026-12-23",
+  "reason": "Family event", "attachment": "", "halfDayDate": "2026-12-21" }
+```
+
+- `userId` = `req.user.id` (bukan dari body); tanpa user → `401`.
+- `leaveTypeId` wajib integer ≥ 1 (`400`); tidak ada → `404` `"Leave type not found"`;
+  `status != 1` → `400` `"Leave type is inactive"`.
+- `dateFrom`/`dateTo` wajib `YYYY-MM-DD`; `dateTo < dateFrom` → `400`;
+  `dateFrom` di masa lalu → `400` `"Field dateFrom cannot be in the past"`.
+- `reason` wajib (max 500); `attachment` opsional (max 500), tetapi **wajib** bila
+  `leave_type.requireAttachment = 1` → `400` `"Attachment is required for <nama>"`.
+- `minNoticeDays > 0` → `dateFrom` minimal `hari ini + minNoticeDays` (`400`).
+- `halfDayDate` opsional: hanya bila `leave_type.allowHalfDay = 1` (`400`), harus di dalam
+  `dateFrom..dateTo` (`400`), dan harus hari kerja (`400`).
+- **Hari kerja efektif** (`buildLeaveDays`): Senin–Jumat, kecuali `holiday` aktif (`status = 1`)
+  `dayType` 1/2/3 (libur nasional, cuti bersama, libur perusahaan); `dayType = 4` (hari kerja
+  khusus) selalu dihitung walau akhir pekan. Hari `halfDayDate` bernilai `0.5`, lainnya `1.0`.
+  Tidak ada hari kerja → `400` `"No working day in the selected date range"`.
+- `totalDays` = jumlah `dayValue` (dibulatkan 1 desimal) + baris `leave_request_day` dibuat dalam
+  transaksi yang sama dengan insert `leave_request`.
+- Tumpang tindih pengajuan lain milik user berstatus `1`/`2` pada rentang tanggal yang sama →
+  `409` `"Leave request #<id> already covers this date range"`.
+- Bila `leave_type.deductBalance = 1`: `totalDays` dicek terhadap sisa saldo tahun `dateFrom`
+  (`leave-balance.service`, lihat bagian **Leave Balance**) → `400` `"Insufficient leave balance.
+  Remaining: X day(s), requested: Y day(s)"`.
+- Kolom terisi: `status = 1`, `requestDate`/`inputDate`/`updateDate` = `NOW()`,
+  `inputBy`/`updateBy` = actor (`req.user.id`), `attachment` = string (default `''`).
 
 Aturan aksi approve/reject (`leaveRequestService.decideLeaveRequest`):
 
@@ -1239,7 +1276,30 @@ Aturan aksi approve/reject (`leaveRequestService.decideLeaveRequest`):
 - `approvedDate` dipakai sebagai **tanggal keputusan** untuk approve maupun reject; alasan reject masuk `approvalNote`.
 - `UPDATE ... WHERE id = ? AND status = 1` + cek `affectedRows` → `409` bila pengajuan sudah diproses user lain (race).
 - `404` bila id tidak ada; `400` bila id bukan integer ≥ 1 atau `note` > 500 karakter.
-- ⚠️ `leave_balance_ledger` **tidak** disentuh (modul saldo cuti belum ada).
+- Saat **approve** dan `leave_type.deductBalance = 1` (dalam transaksi yang sama):
+  - saldo dicek ulang → `400` `"Insufficient leave balance for <nama>. Remaining: X day(s), requested: Y day(s)"` bila kurang;
+  - insert `leave_balance_ledger`: `entryType = 2`, `amount = totalDays`, `periodYear =
+    YEAR(dateFrom)`, `entryDate = CURDATE()`, `requestId = id`, `note = "Leave request #<id> approved"`,
+    `inputDate = NOW()`, `inputBy = actor`. Bila sudah ada baris `entryType = 2` untuk `requestId`
+    yang sama → tidak insert ulang (idempoten).
+- Reject tidak menyentuh `leave_balance_ledger`.
+
+Ringkasan jatah cuti (`leaveRequestService.getLeaveQuotaSummary`, `GET /api/leave-request/quota-summary`,
+dipakai kartu **Annual Leave Balance** di aplikasi absen `/historyLeave` dan `/leave`):
+
+- `userId` = `req.user.id` (bukan dari body/query); tanpa user → `401`; user tidak ada → `404` `"User not found"`.
+- Rumus: `remainingDays = user.annualLeave − usedDays`, dengan `usedDays = SUM(leave_request_day.dayValue)`
+  milik user tersebut dan **`archived = 0`** (semua status pengajuan ikut dihitung: pending/approved/
+  rejected/cancelled; `leave_type.deductBalance` **tidak** difilter). `user.annualLeave` NULL → 0.
+  Semua angka dibulatkan 1 desimal.
+- **Beda** dengan `GET /api/leave-balance` (ledger + fallback `global_setting` 7008, per jenis cuti/tahun).
+- Response: `{ userId, annualLeave, usedDays, remainingDays }`.
+
+```json
+// GET /api/leave-request/quota-summary (token user IT-DEV)
+{ "status": true, "message": "Leave quota summary fetched",
+  "data": { "userId": "IT-DEV", "annualLeave": 14, "usedDays": 8, "remainingDays": 6 } }
+```
 
 Filter list `GET /api/leave-request`:
 
@@ -1276,8 +1336,41 @@ Detail menambahkan `days: [{ id, requestId, userId, leaveDate, dayValue }]`.
 > ⚠️ `leave_request` **tidak punya kolom `presence`** → tidak ada soft delete di modul ini.
 > `status` adalah status pengajuan, **bukan** flag aktif.
 > ⚠️ Aksi **cancel** pengajuan belum ada (hanya approve/reject). Bila nanti ditambahkan —
-> atau bila approve harus memotong saldo — isi `leave_balance_ledger` (`entryType`, `entryDate`,
-> `periodYear`) di transaksi yang sama dengan update `leave_request`.
+> pengajuan approved yang dibatalkan perlu **refund** `leave_balance_ledger` (`entryType = 6`,
+> `requestId` = id pengajuan) di transaksi yang sama dengan update `leave_request`.
+> ⚠️ Pengajuan approved **sebelum** modul saldo ada tidak punya baris `leave_balance_ledger`
+> sehingga tidak mengurangi saldo (tidak ada backfill).
+
+### Leave Balance (`modules/leave-balance`)
+
+> **Baca saldo cuti per user/tahun** dari tabel `leave_balance_ledger` (tidak punya `presence`
+> maupun `updateBy` → modul ini **read-only**; penulisan ledger hanya lewat approve
+> `leave-request`). Semua endpoint memakai `middlewares/auth` (tanpa cek `moduleId`/access right).
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/leave-balance` | Saldo cuti per jenis cuti aktif; query `userId` (default user login), `periodYear` (`YYYY`, default tahun berjalan; `2000–2100`, di luar itu `400`) |
+
+Rumus saldo per `(userId, leaveTypeId, periodYear)`:
+
+| Komponen | Sumber | Keterangan |
+|---|---|---|
+| `entitlement` | `leave_balance_ledger` `entryType` **1, 3, 4, 6** | Jatah, penyesuaian, carry over, refund. Baris dengan `expireDate` < hari ini **tidak** dihitung |
+| `used` | `entryType = 2` | Terpakai — diisi saat approve leave request `deductBalance = 1` |
+| `expired` | `entryType = 5` | Hangus |
+| `remaining` | `entitlement - used - expired` | Dibulatkan 1 desimal |
+
+- **Fallback jatah awal**: bila belum ada satu pun baris kredit (`entryType` 1/3/4/6) untuk jenis
+  `deductBalance = 1`, `entitlement` = `global_setting` id **7008 `leaveAnnualQuota`** (default
+  **12** bila setting tidak ada/valid, ditandai `defaultQuotaApplied = 1`).
+- Jenis cuti `deductBalance = 0` (mis. SICK, PERMIT) tetap dikembalikan dengan nilai 0.
+- Response: `{ userId, periodYear, defaultQuota, items: [{ leaveTypeId, code, name, deductBalance,
+  allowHalfDay, requireAttachment, minNoticeDays, entitlement, used, expired, remaining,
+  defaultQuotaApplied }] }` — urut `leave_type.sortOrder, id`.
+- `userId` di query boleh diisi user lain (belum ada pembatasan/access right, konsisten dengan
+  endpoint lain); tanpa `userId` dan tanpa token → `401`.
+- Dipakai `leave-request.service` untuk validasi saldo saat `POST` dan cek ulang saat approve
+  (`getBalanceItem(userId, leaveTypeId, periodYear, executor)`).
 
 ### Checklist (`modules/checklist`)
 | Method | Endpoint | Keterangan |

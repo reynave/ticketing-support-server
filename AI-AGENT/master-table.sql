@@ -48,12 +48,14 @@ CREATE TABLE IF NOT EXISTS `attendance` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idxUserDate` (`userId`,`workDate`),
   KEY `idxWorkDate` (`workDate`)
-) ENGINE=InnoDB AUTO_INCREMENT=69 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.attendance: ~2 rows (approximately)
+-- Dumping data for table thinktank-ticket.attendance: ~4 rows (approximately)
 INSERT INTO `attendance` (`id`, `userId`, `workDate`, `groupId`, `scheduleId`, `checkIn`, `checkInDateTime`, `checkInLng`, `checkInLat`, `checkInIp`, `checkInUserAgent`, `checkInAddress`, `checkOut`, `checkOutDateTime`, `checkOutLat`, `checkOutLng`, `checkOutIp`, `checkOutUserAgent`, `checkOutAddress`, `lateMinutes`, `earlyOutMinutes`, `workMinutes`, `source`, `presence`, `status`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	(67, 'IT-DEV', '2026-11-17', NULL, NULL, 1, '2026-11-17 14:18:14', 106.837059, -6.210137, '111.95.30.121', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36', 'Jalan Muria, RW 02, Menteng Atas, Setiabudi, South Jakarta, Special Capital Region of Jakarta, 12970, Indonesia', 1, '2026-11-24 14:34:16', -6.201672, 106.799319, '125.161.48.164', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'Jalan Palmerah Utara, RW 01, Gelora, Tanah Abang, Central Jakarta, Special Capital Region of Jakarta, 10270, Indonesia', 0, 0, 0, 1, 1, 1, '2026-11-17 14:18:14', 'IT-DEV', '2026-11-24 14:34:16', 'IT-DEV'),
-	(68, 'IT-DEV', '2026-11-24', NULL, NULL, 1, '2026-11-24 14:34:47', 106.799323, -6.201668, '125.161.48.164', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'Jalan Palmerah Utara, RW 01, Gelora, Tanah Abang, Central Jakarta, Special Capital Region of Jakarta, 10270, Indonesia', 1, '2026-11-24 14:36:12', -6.201641, 106.799279, '125.161.48.164', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'Jalan Letnan Jenderal Siswondo Parman, RW 05, Palmerah, West Jakarta, Special Capital Region of Jakarta, 10260, Indonesia', 0, 0, 0, 1, 1, 1, '2026-11-24 14:34:47', 'IT-DEV', '2026-11-24 14:36:12', 'IT-DEV');
+	(68, 'IT-DEV', '2026-11-24', NULL, NULL, 1, '2026-11-24 14:34:47', 106.799323, -6.201668, '125.161.48.164', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'Jalan Palmerah Utara, RW 01, Gelora, Tanah Abang, Central Jakarta, Special Capital Region of Jakarta, 10270, Indonesia', 1, '2026-11-24 14:36:12', -6.201641, 106.799279, '125.161.48.164', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'Jalan Letnan Jenderal Siswondo Parman, RW 05, Palmerah, West Jakarta, Special Capital Region of Jakarta, 10260, Indonesia', 0, 0, 0, 1, 1, 1, '2026-11-24 14:34:47', 'IT-DEV', '2026-11-24 14:36:12', 'IT-DEV'),
+	(69, 'IT-DEV', '2026-12-18', NULL, NULL, 1, '2026-12-18 18:02:08', NULL, NULL, '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', NULL, 1, '2026-12-18 18:02:20', NULL, NULL, '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', NULL, 0, 0, 0, 1, 1, 1, '2026-12-18 18:02:08', 'IT-DEV', '2026-12-18 18:02:20', 'IT-DEV'),
+	(70, 'IT-DEV', '2026-12-18', NULL, NULL, 1, '2026-12-18 18:03:30', NULL, NULL, '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', NULL, 1, '2026-12-18 18:03:48', NULL, NULL, '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', NULL, 0, 0, 0, 1, 1, 1, '2026-12-18 18:03:30', 'IT-DEV', '2026-12-18 18:03:48', 'IT-DEV');
 
 -- Dumping structure for table thinktank-ticket.attendance_correction
 CREATE TABLE IF NOT EXISTS `attendance_correction` (
@@ -195,7 +197,7 @@ CREATE TABLE IF NOT EXISTS `attendance_period` (
 
 -- Dumping data for table thinktank-ticket.attendance_period: ~1 rows (approximately)
 INSERT INTO `attendance_period` (`id`, `periodCode`, `startDate`, `endDate`, `isClosed`, `closedBy`, `closedDate`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
-	(1, '2026-12', '2026-11-25', '2026-12-24', 0, '', NULL, 1, '2026-12-10 14:16:14', '', '2026-12-10 14:16:14', '');
+	(1, '2026-12', '2026-11-25', '2026-12-24', 0, '', NULL, 1, '2026-12-10 14:16:14', '', '2026-12-16 18:01:43', 'IT-DEV');
 
 -- Dumping structure for table thinktank-ticket.attendance_reason
 CREATE TABLE IF NOT EXISTS `attendance_reason` (
@@ -242,7 +244,7 @@ CREATE TABLE IF NOT EXISTS `attendance_warning` (
   `readDate` datetime DEFAULT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `uqUserDateType` (`userId`,`workDate`,`warningType`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
 -- Dumping data for table thinktank-ticket.attendance_warning: ~0 rows (approximately)
 
@@ -386,7 +388,7 @@ CREATE TABLE IF NOT EXISTS `holiday` (
   `updateBy` varchar(50) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `uqHolidayDate` (`holidayDate`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
 -- Dumping data for table thinktank-ticket.holiday: ~2 rows (approximately)
 INSERT INTO `holiday` (`id`, `holidayDate`, `name`, `dayType`, `deductLeave`, `note`, `status`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
@@ -446,7 +448,7 @@ CREATE TABLE IF NOT EXISTS `leave_balance_ledger` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idxUserTypeYear` (`userId`,`leaveTypeId`,`periodYear`),
   KEY `idxRequest` (`requestId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
 -- Dumping data for table thinktank-ticket.leave_balance_ledger: ~0 rows (approximately)
 
@@ -472,9 +474,22 @@ CREATE TABLE IF NOT EXISTS `leave_request` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idxUserDate` (`userId`,`dateFrom`,`dateTo`),
   KEY `idxStatus` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=36 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.leave_request: ~0 rows (approximately)
+-- Dumping data for table thinktank-ticket.leave_request: ~12 rows (approximately)
+INSERT INTO `leave_request` (`id`, `userId`, `leaveTypeId`, `dateFrom`, `dateTo`, `totalDays`, `reason`, `attachment`, `status`, `requestDate`, `approvedBy`, `approvedDate`, `approvalNote`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
+	(22, 'USR-2D67873A', 1, '2026-12-21', '2026-12-23', 3.0, 'Year-end family holiday in Bali.', '', 1, '2026-12-05 09:12:00', '', NULL, '', '2026-12-05 09:12:00', 'SEED-DUMMY', '2026-12-05 09:12:00', 'SEED-DUMMY'),
+	(23, 'USR-29FA6F6D', 2, '2026-12-11', '2026-12-11', 1.0, 'Dengue fever, doctor advised 1 day rest.', 'http://localhost:3000/uploads/leave/surat-dokter-jefri.pdf', 2, '2026-12-10 07:45:00', 'USR-088FDE72', '2026-12-10 08:15:00', 'Approved — get well soon.', '2026-12-10 07:45:00', 'SEED-DUMMY', '2026-12-10 08:15:00', 'SEED-DUMMY'),
+	(24, 'USR-41162CA3', 3, '2026-12-14', '2026-12-14', 0.5, 'Half day: renew passport at immigration office.', '', 2, '2026-12-08 16:30:00', 'USR-C0A58576', '2026-12-09 10:40:00', 'Approved (half day).', '2026-12-08 16:30:00', 'SEED-DUMMY', '2026-12-09 10:40:00', 'SEED-DUMMY'),
+	(25, 'USR-71FB49CA', 4, '2026-11-24', '2026-11-26', 3.0, 'Personal matter, no remaining annual leave balance.', '', 3, '2026-11-18 13:05:00', 'USR-C0A58576', '2026-11-19 09:25:00', 'Rejected — peak delivery week, please reschedule.', '2026-11-18 13:05:00', 'SEED-DUMMY', '2026-11-19 09:25:00', 'SEED-DUMMY'),
+	(26, 'USR-D75CD0F1', 5, '2027-01-06', '2027-01-08', 3.0, 'Sister wedding ceremony out of town.', 'http://localhost:3000/uploads/leave/undangan-pernikahan.pdf', 2, '2026-12-08 14:05:00', 'IT-DEV', '2026-12-16 15:46:30', 'ok diterima', '2026-12-08 14:05:00', 'SEED-DUMMY', '2026-12-16 15:46:30', 'IT-DEV'),
+	(27, 'USR-CF53FDA6', 1, '2026-12-28', '2026-12-31', 4.0, 'New year holiday with family.', '', 2, '2026-12-01 08:20:00', 'USR-7B115AB4', '2026-12-02 09:00:00', 'Approved — enjoy the holiday.', '2026-12-01 08:20:00', 'SEED-DUMMY', '2026-12-02 09:00:00', 'SEED-DUMMY'),
+	(28, 'USR-E3FA8A75', 2, '2026-12-03', '2026-12-04', 2.0, 'Fever and flu, initially planned 2 days.', 'http://localhost:3000/uploads/leave/surat-dokter-ifan.pdf', 4, '2026-12-01 19:10:00', 'USR-088FDE72', '2026-12-02 08:05:00', 'Cancelled by employee — recovered early.', '2026-12-01 19:10:00', 'SEED-DUMMY', '2026-12-02 08:05:00', 'SEED-DUMMY'),
+	(29, 'USR-F89F0289', 1, '2026-10-12', '2026-10-16', 5.0, 'Annual leave (already approved by IT Manager).', '', 2, '2026-10-01 10:15:00', 'USR-C0A58576', '2026-10-05 11:20:00', 'Approved.', '2026-10-01 10:15:00', 'SEED-DUMMY', '2026-10-05 11:20:00', 'SEED-DUMMY'),
+	(30, 'USR-BDB9333A', 3, '2026-12-17', '2026-12-17', 1.0, 'Attend campus thesis defense (1 day).', '', 1, '2026-12-09 11:45:00', '', NULL, '', '2026-12-09 11:45:00', 'SEED-DUMMY', '2026-12-09 11:45:00', 'SEED-DUMMY'),
+	(31, 'USR-58751EA8', 1, '2026-12-07', '2026-12-08', 1.5, 'Half day for medical check-up, then full day for recovery.', '', 2, '2026-11-30 09:05:00', 'USR-C0A58576', '2026-12-01 08:30:00', 'Approved (1.5 day total).', '2026-11-30 09:05:00', 'SEED-DUMMY', '2026-12-01 08:30:00', 'SEED-DUMMY'),
+	(34, 'IT-DEV', 3, '2026-12-21', '2026-12-26', 4.0, 'liburan ke tengah laut', '', 2, '2026-12-18 17:46:12', 'IT-DEV', '2026-12-18 17:48:18', 'ok.. titipa oleh-oleh yang banyak ya', '2026-12-18 17:46:12', 'IT-DEV', '2026-12-18 17:48:18', 'IT-DEV'),
+	(35, 'IT-DEV', 2, '2026-12-30', '2026-12-31', 2.0, 'liburan', 'tidak perlu', 2, '2026-12-18 18:04:55', 'IT-DEV', '2026-12-18 18:05:10', '', '2026-12-18 18:04:55', 'IT-DEV', '2026-12-18 18:05:10', 'IT-DEV');
 
 -- Dumping structure for table thinktank-ticket.leave_request_day
 CREATE TABLE IF NOT EXISTS `leave_request_day` (
@@ -483,12 +498,45 @@ CREATE TABLE IF NOT EXISTS `leave_request_day` (
   `userId` varchar(250) NOT NULL,
   `leaveDate` date NOT NULL,
   `dayValue` decimal(2,1) NOT NULL DEFAULT 1.0 COMMENT '1.0 = sehari, 0.5 = setengah hari',
+  `archived` tinyint(4) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `uqRequestDate` (`requestId`,`leaveDate`),
   KEY `idxUserDate` (`userId`,`leaveDate`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=89 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.leave_request_day: ~0 rows (approximately)
+-- Dumping data for table thinktank-ticket.leave_request_day: ~29 rows (approximately)
+INSERT INTO `leave_request_day` (`id`, `requestId`, `userId`, `leaveDate`, `dayValue`, `archived`) VALUES
+	(53, 22, 'USR-2D67873A', '2026-12-21', 1.0, 0),
+	(54, 22, 'USR-2D67873A', '2026-12-22', 1.0, 0),
+	(55, 22, 'USR-2D67873A', '2026-12-23', 1.0, 0),
+	(56, 23, 'USR-29FA6F6D', '2026-12-11', 1.0, 0),
+	(57, 24, 'USR-41162CA3', '2026-12-14', 0.5, 0),
+	(58, 25, 'USR-71FB49CA', '2026-11-24', 1.0, 0),
+	(59, 25, 'USR-71FB49CA', '2026-11-25', 1.0, 0),
+	(60, 25, 'USR-71FB49CA', '2026-11-26', 1.0, 0),
+	(61, 26, 'USR-D75CD0F1', '2027-01-06', 1.0, 0),
+	(62, 26, 'USR-D75CD0F1', '2027-01-07', 1.0, 0),
+	(63, 26, 'USR-D75CD0F1', '2027-01-08', 1.0, 0),
+	(64, 27, 'USR-CF53FDA6', '2026-12-28', 1.0, 0),
+	(65, 27, 'USR-CF53FDA6', '2026-12-29', 1.0, 0),
+	(66, 27, 'USR-CF53FDA6', '2026-12-30', 1.0, 0),
+	(67, 27, 'USR-CF53FDA6', '2026-12-31', 1.0, 0),
+	(68, 28, 'USR-E3FA8A75', '2026-12-03', 1.0, 0),
+	(69, 28, 'USR-E3FA8A75', '2026-12-04', 1.0, 0),
+	(70, 29, 'USR-F89F0289', '2026-10-12', 1.0, 0),
+	(71, 29, 'USR-F89F0289', '2026-10-13', 1.0, 0),
+	(72, 29, 'USR-F89F0289', '2026-10-14', 1.0, 0),
+	(73, 29, 'USR-F89F0289', '2026-10-15', 1.0, 0),
+	(74, 29, 'USR-F89F0289', '2026-10-16', 1.0, 0),
+	(75, 30, 'USR-BDB9333A', '2026-12-17', 1.0, 0),
+	(76, 31, 'USR-58751EA8', '2026-12-07', 0.5, 0),
+	(77, 31, 'USR-58751EA8', '2026-12-30', 1.0, 0),
+	(83, 34, 'IT-DEV', '2026-12-21', 1.0, 0),
+	(84, 34, 'IT-DEV', '2026-12-22', 1.0, 0),
+	(85, 34, 'IT-DEV', '2026-12-23', 1.0, 0),
+	(86, 34, 'IT-DEV', '2026-12-24', 1.0, 0),
+	(87, 35, 'IT-DEV', '2026-12-30', 1.0, 0),
+	(88, 35, 'IT-DEV', '2026-12-31', 1.0, 0);
 
 -- Dumping structure for table thinktank-ticket.leave_type
 CREATE TABLE IF NOT EXISTS `leave_type` (
@@ -797,7 +845,7 @@ CREATE TABLE IF NOT EXISTS `project_ticket_draft` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.project_ticket_draft: ~778 rows (approximately)
+-- Dumping data for table thinktank-ticket.project_ticket_draft: ~722 rows (approximately)
 INSERT INTO `project_ticket_draft` (`id`, `ticketTypeId`, `ticketCategoryId`, `ticketSeverityId`, `productChildId`, `crNoRef`, `issueNo`, `title`, `description`, `responseDateTime`, `lockTime`, `targetCompletationDateTime`, `actualWorkingDateTime`, `verificationDateTime`, `verificationHour`, `actualWorkingHour`, `ticketSolutionTimeId`, `responseHour`, `projectId`, `submitBy`, `submitDate`, `deadlineDateTime`, `targetCompletionDate`, `assignTo`, `taskSolution`, `actualCompletionDate`, `ticketStatusId`, `rating`, `ratesBy`, `ticketEstimationCost`, `hours`, `sorting`, `projectSorting`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	('DRFT-0007665E', 1, 128, 0, '32', '', '', 'Training Receivable', '', '2026-01-01 00:00:00', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00', 0, 0, 0, 0, 'PRJ-3BFEBB79', 'USR-7016F01D', '2026-12-03 17:36:21', '2026-01-01 00:00:00', '2026-11-10 10:56:56', 'USR-7B115AB4', '', '2026-11-10 10:56:56', 0, 0, '', 0, 0, 999, 999, 1, '2026-12-03 17:36:21', 'IT-DEV', '2026-12-03 17:36:21', 'IT-DEV'),
 	('DRFT-000DC7BE', 1, 127, 0, '31', '', '', 'UAT Payable', '', '2026-01-01 00:00:00', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00', 0, 0, 0, 0, 'PRJ-789DB19A', 'USR-7016F01D', '2026-11-13 10:47:15', '2026-01-01 00:00:00', '2026-11-10 10:25:30', 'USR-7B115AB4', '', '2026-11-10 10:25:30', 0, 0, '', 0, 0, 999, 999, 0, '2026-11-13 10:47:15', 'USR-7016F01D', '2026-11-13 10:50:31', 'USR-7016F01D'),
@@ -2582,7 +2630,7 @@ CREATE TABLE IF NOT EXISTS `ticket` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.ticket: ~774 rows (approximately)
+-- Dumping data for table thinktank-ticket.ticket: ~771 rows (approximately)
 INSERT INTO `ticket` (`id`, `ticketTypeId`, `ticketCategoryId`, `ticketSeverityId`, `productChildId`, `crNoRef`, `issueNo`, `title`, `description`, `descriptionJson`, `descriptionPublished`, `descriptionPublishedDate`, `descriptionPublishedBy`, `responseDateTime`, `lockTime`, `targetCompletationDateTime`, `actualWorkingDateTime`, `verificationDateTime`, `verificationHour`, `actualWorkingHour`, `ticketSolutionTimeId`, `responseHour`, `projectId`, `submitBy`, `submitDate`, `deadlineDateTime`, `targetCompletionDate`, `assignTo`, `taskSolution`, `taskSolutionJson`, `taskSolutionPublished`, `taskSolutionPublishedDate`, `taskSolutionPublishedBy`, `actualCompletionDate`, `ticketStatusId`, `rating`, `ratesBy`, `ticketEstimationCost`, `hours`, `sorting`, `projectSorting`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	('ACUMATICA.CD4W.26.0002', 2, 119, 30, '29', '', '', '123', '234', NULL, 0, NULL, NULL, '2026-01-01 00:00:00', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00', 0, 0, 0, 0, 'PRJ-6F1F8702', 'IT-DEV', '2026-12-08 18:16:43', '2026-12-08 22:16:43', '2026-12-08 22:16:43', 'USR-41162CA3', '', NULL, 0, NULL, NULL, '2026-12-08 22:16:43', 1, 0, '', 0, 0, 999, 999, 1, '2026-12-08 18:16:43', '1', '2026-12-08 18:16:43', '1'),
 	('ACUMATICA.CD4W.26.1', 2, 119, 10, '32', '', '', 'abv', '123', NULL, 0, NULL, NULL, '2026-01-01 00:00:00', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00', 0, 0, 0, 0, 'PRJ-6F1F8702', 'IT-DEV', '2026-12-09 18:07:01', '2026-12-12 18:07:01', '2026-12-12 18:07:01', 'USR-91E0C169', '', NULL, 0, NULL, NULL, '2026-12-12 18:07:01', 1, 0, '', 0, 0, 999, 999, 1, '2026-12-08 18:07:01', '1', '2026-12-08 18:07:01', '1'),
@@ -3377,7 +3425,7 @@ CREATE TABLE IF NOT EXISTS `ticket_balance` (
   KEY `projectId` (`projectId`)
 ) ENGINE=InnoDB AUTO_INCREMENT=33 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.ticket_balance: ~17 rows (approximately)
+-- Dumping data for table thinktank-ticket.ticket_balance: ~15 rows (approximately)
 INSERT INTO `ticket_balance` (`id`, `projectId`, `note`, `ticketId`, `date`, `ticketIn`, `ticketOut`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	(16, 'PRJ-7E3103EC', '', 'IS000033', '2026-10-12 13:24:02', 0, 0, 1, '2026-10-12 13:24:02', 0, '2025-01-01 00:00:00', 1),
 	(17, 'PRJ-BE0FF81A', '', 'IS000035', '2026-10-13 12:30:52', 0, 4, 1, '2026-10-13 12:30:52', 0, '2025-01-01 00:00:00', 1),
@@ -3540,7 +3588,7 @@ CREATE TABLE IF NOT EXISTS `ticket_logs` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB AUTO_INCREMENT=228 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.ticket_logs: ~130 rows (approximately)
+-- Dumping data for table thinktank-ticket.ticket_logs: ~125 rows (approximately)
 INSERT INTO `ticket_logs` (`id`, `parentId`, `ticketId`, `starDateTime`, `closeDateTime`, `description`, `presence`, `inputBySystem`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	(98, 0, 'TA000026', '2026-10-12 10:56:00', '2026-10-12 10:57:00', '<p>itu ngak salah ya status nya â€œno paymentâ€ ?</p>', 1, 0, '2026-10-12 10:54:32', 'USR-CF53FDA6', '2026-10-12 10:54:32', 'USR-CF53FDA6'),
 	(99, 0, 'TA000026', '2026-10-12 10:56:14', '2026-10-12 10:56:14', 'Update Assignee from <strong>Irwan Julis Kurniawan</strong> To  <strong>Indah Putri Ratana</strong> ', 1, 0, '2026-10-12 10:56:14', 'USR-CF53FDA6', '2026-10-12 10:56:14', 'USR-CF53FDA6'),
@@ -3710,7 +3758,7 @@ CREATE TABLE IF NOT EXISTS `ticket_rating` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB AUTO_INCREMENT=55 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.ticket_rating: ~15 rows (approximately)
+-- Dumping data for table thinktank-ticket.ticket_rating: ~13 rows (approximately)
 INSERT INTO `ticket_rating` (`id`, `ticketId`, `value`, `ratingId`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	(40, 'IS000046', 5, 10, 1, '2026-11-24 09:34:31', 'USR-C0439D73', '2026-11-24 09:34:31', 'USR-C0439D73'),
 	(41, 'IS000046', 5, 11, 1, '2026-11-24 09:34:31', 'USR-C0439D73', '2026-11-24 09:34:31', 'USR-C0439D73'),
@@ -3832,6 +3880,7 @@ CREATE TABLE IF NOT EXISTS `ticket_upload` (
 CREATE TABLE IF NOT EXISTS `user` (
   `id` varchar(250) NOT NULL DEFAULT '',
   `email` varchar(200) DEFAULT NULL,
+  `annualLeave` tinyint(4) DEFAULT NULL,
   `attendanceGroupId` int(11) DEFAULT 0,
   `clientId` int(11) NOT NULL DEFAULT 0,
   `userTypeId` tinyint(4) DEFAULT 1,
@@ -3855,41 +3904,41 @@ CREATE TABLE IF NOT EXISTS `user` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
 -- Dumping data for table thinktank-ticket.user: ~34 rows (approximately)
-INSERT INTO `user` (`id`, `email`, `attendanceGroupId`, `clientId`, `userTypeId`, `password`, `userAuthLevelId`, `firstName`, `lastName`, `phone`, `mobile`, `birthday`, `division`, `position`, `status`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
-	('IT-DEV', 'dev@crm.co.id', 1, 0, 1, '$2b$04$ZmIq4F7WXNp.KR5h.MzSze0Vie9jlujvy4TDXexgGpdrE/llyuQqm', 1, 'Felix', 'IT Support', '021000000', '081200000001', '1990-01-01', 'Support', 'IT Support', 1, 1, '2026-06-10 15:53:03', 1, '2026-12-10 17:06:23', 1),
-	('lily01', 'delete.1791372425194505919.lily@crm.co.id', 0, 0, 1, '$2b$04$v908jxWTFsRtWUDrGd1UfOuDG74Wkq2I3L/oPOzWxNy.JqkQJApYu', 1, 'Lily', '', '021000000', '081200000001', '1990-01-01', 'Acumatica', 'Support', 0, 0, '2026-06-10 15:53:03', 1, '2026-10-07 18:27:05', 1),
-	('USR-088FDE72', 'esuhendra@8thinktank.com', 1, 0, 1, '$2b$04$DKgYFo4jgcPKRqTXHMWtoucybAkBGxEkAYDmaqw08L.JDOougOYUy', 1, 'Edo', 'Suhendra', '081808880181', '', '2000-01-01', 'Management', 'Director', 1, 1, '2026-10-07 17:54:23', 1, '2026-12-10 17:06:23', 1),
-	('USR-217023A8', 'thinktanksolusindo8@gmail.com', 0, 359, 2, '$2b$04$/7JYdzCom3VflKxf5JIO1.wd3iieirkgEJnEDPZeedFRL3DHgUolC', 0, 'lily', NULL, '08989', NULL, '2000-01-01', 'Acumatica', 'support', 1, 1, '2026-10-09 16:08:35', 1, '2026-10-21 21:54:10', 0),
-	('USR-29FA6F6D', 'snapitupulu@8thinktank.com', 1, 0, 1, '$2b$04$vpC5Jgy6kVfObqBSfwVmXONZiRxKPnLi2RkUJchQJEcn0sQMkqreq', 11, 'Jefri', 'Napitupulu', '081293223453', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-08 17:48:55', 1, '2026-12-10 17:06:23', 1),
-	('USR-2D67873A', 'rsafitri@8thinktank.com', 1, 0, 1, '$2b$04$oINtwE2RhrnAqNJXYRqgjevLmJVfs6cxqJ9sOdZv8urtb61O2G1om', 11, 'Riska', 'Safitri', '085121365511', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-09 10:54:01', 1, '2026-12-10 17:06:23', 1),
-	('USR-41162CA3', 'npribawa@8thinktank.com', 1, 0, 1, '$2b$04$wwUir.qjflUEhKn8pnYm6uPKV/wHXxvYjbXCZSbU85oHanpQB2IC2', 12, 'Naily', 'Pribawa', '087872572331', '', '2000-01-01', 'Acumatica', 'Technical', 1, 1, '2026-10-09 11:01:52', 1, '2026-12-10 17:06:23', 1),
-	('USR-43EFE380', 'indoprima77@yahoo.co.id', 0, 362, 2, '$2b$04$o8foNO96oBfaEKIcI7YfbOkjlH.Pgo7lBLEma/GfOVip0.Ncs8Z5W', 0, 'Agus', NULL, '081289173587', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-09 16:03:59', 1, '2026-10-09 16:03:59', 1),
-	('USR-531EBE10', 'indra@dka.asia', 0, 368, 2, '$2b$04$eS1y7QH.vtI3HMXNK1xao.qP/ApWcgs8T/floD2KdjFBbyiVYkNXu', 0, 'Indra', 'Frestian', '+62 822-9880-2462', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-09 15:58:14', 1, '2026-10-09 15:58:14', 1),
-	('USR-5545284E', 'tammy@autochem.co.id', 0, 373, 2, '$2b$04$grjw/jJzh2VI2m5ZtXBVYO5FMs2Ljf0peS2WkSxvvgHTZ7YXu3Ak2', 0, 'Tammy', 'Ekaputra', '+62 899-8406-858', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-12 10:12:17', 1, '2026-10-12 10:12:17', 1),
-	('USR-58751EA8', 'nginting@8thinktank.com', 1, 0, 1, '$2b$04$fx0clziNpwtlRESOTNGEbe2DfCmlG9XFe7W7xiXUSX8zjwtS35Jw6', 11, 'Nina', 'Ginting', '082110293902', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 10:12:06', 1, '2026-12-10 17:06:23', 1),
-	('USR-5F6BA43A', 'purwaningrum@8thinktank.com', 1, 0, 1, '$2b$04$fFCZ/ANkYHt9OIsFmoWTduy3WtR0E8i3N2dBaN2tpJu74lFxibuJK', 11, 'purwaningrum', '', '08558368414', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 10:22:30', 1, '2026-12-10 17:06:23', 1),
-	('USR-7016F01D', 'lyustriana@8thinktank.com', 1, 0, 1, '$2b$04$mAu9OB.LBiPMxKFc4JJVg.leICdhvdM9Fg8hp6iSqQh3Zu2l0TsBS', 1, 'Lily', 'Yustriana', '08989278877', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-07 17:53:07', 1, '2026-12-10 17:06:23', 1),
-	('USR-71FB49CA', 'bseno@8thinktank.com', 0, 0, 1, '$2b$04$K5IYkP3E5IRTD1UAXWRFleRlKLYayCDUQdi2ImV8ReuKWfFR18HFO', 11, 'Bima', 'Seno', '087771998707', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-09 10:57:18', 1, '2026-12-10 17:14:24', 1),
-	('USR-7B115AB4', 'apurjanto@8thinktank.com', 0, 0, 1, '$2b$04$kXw6T6./oI4yVxkoS6PXr.DgD8qN0Pxj6hNwYPgD7tFSE1o4Wuiiu', 10, 'Andreas', 'Purjanto', '085781800880', '', '2000-01-01', 'Acumatica', 'Project Manager', 1, 1, '2026-10-08 17:45:01', 1, '2026-12-10 17:06:28', 1),
-	('USR-7EA102B2', 'riansusanto@imsindo.co.id', 0, 363, 2, '$2b$04$ZmIq4F7WXNp.KR5h.MzSze0Vie9jlujvy4TDXexgGpdrE/llyuQqm', 0, 'Rian', 'Susanto', '081295425604', '', '2000-01-01', 'Finance Accounting', 'Staff', 1, 1, '2026-10-09 15:46:17', 1, '2026-10-09 15:47:45', 1),
-	('USR-8C75C40D', 'dwidodo@8thinktank.com', 0, 0, 1, '$2b$04$1tLRaKo5H7.B8znl4jFR6eNeohnVPYCVGY6KV4TT.dZ9Ni/CuwDRS', 11, 'Dannya', 'Widodo', '082283991590', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 11:23:17', 1, '2026-12-10 17:14:24', 1),
-	('USR-8E03EDCA', 'Janty@8thinktank.com', 1, 0, 1, '$2b$04$PfYiXD.wsTAATjtHYLgzCeAyb/dkafCGq18evcoQ.Hk9qMXJwv5T2', 11, 'Janty', '', '082161077761', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-09 10:38:34', 1, '2026-12-10 17:06:23', 1),
-	('USR-91E0C169', 'nhermawati@8thinktank.com', 1, 0, 1, '$2b$04$L.Ck4qs9nqv1lGzfgwxct.StZ7ussTeG00JtWeXHS60H48MmCO4fS', 11, 'Novita', 'Hermawati', '081311080785', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-09 10:58:26', 1, '2026-12-10 17:06:23', 1),
-	('USR-A870E023', 'tsuprayogi@8thinktank.com', 0, 0, 1, '$2b$04$2zwkgQ0Lun39jFRStw3HjeYO55FGo8190tIx1SRZx7ydti.ZVzQjm', 12, 'Terry', 'Suprayogi', '085282420185', '', '2000-01-01', 'SAP B1', 'Technical', 1, 1, '2026-10-09 11:27:27', 1, '2026-12-10 17:06:35', 1),
-	('USR-B6BD1C32', 'ijulis@8thinktank.com', 1, 0, 1, '$2b$04$.KhQLaiZ8vwSLmb/bcm5quQWSb.Z9BPvniCDv7sIr0NfKiDMl1GcW', 1, 'Irwan Julis', 'Kurniawan', '08881347370', '', '2000-01-01', 'Acumatica', 'Team Leader', 1, 1, '2026-10-07 18:24:32', 1, '2026-12-10 17:06:23', 1),
-	('USR-BDB9333A', 'autami@8thinktank.com', 1, 0, 1, '$2b$04$0oC2/36DkFQ1HbugqDqXA.CxvXlRg7LVP8SlbiviBu6Er9YEhhM2W', 11, 'Sarah Aulia', 'Utami', '085853368874', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-09 10:40:55', 1, '2026-12-10 17:06:23', 1),
-	('USR-C0439D73', 'ricky.rizaldi@car.co.id', 0, 360, 2, '$2b$04$daeXe5hW3WRHRIJX9qJpgusNkCwRXxOu7tPbnFLCpk2lBp2nQ7MZS', 0, 'Ricky', 'Rizaldi', '082110461911', NULL, '2000-01-01', 'Individual Digital System Inovatif Staff', 'Staff', 1, 1, '2026-10-09 11:45:53', 1, '2026-11-24 08:48:04', 1),
-	('USR-C0A58576', 'rahmat.muharam@romindo.net', 0, 361, 2, '$2b$04$63rErgkzaXps3aSM8vzmBeJEGUHOWihbBOVTreYEr8pDpGa0oaLDW', 0, 'Rahmat', 'Muharam', '0812923993', NULL, '2000-01-01', 'Information  Technology Division', 'IT Manager', 1, 1, '2026-10-09 12:09:27', 1, '2026-10-21 21:48:34', 0),
-	('USR-C1963646', 'asetiawan@8thinktank.com', 0, 0, 1, '$2b$04$e6s0RhCokJ8pJDRYehMhoOgXYjxIKnHhtpn0/RS4wpwSpqMGRBTNi', 12, 'Andri', 'Setiawan', '085777584667', '', '2000-01-01', 'SAP B1', 'Technical', 1, 1, '2026-10-09 11:24:36', 1, '2026-12-10 17:06:31', 1),
-	('USR-C95B6C3B', 'skurniawan@8thinktank.com', 1, 0, 1, '$2b$04$hPy6FMjE1K.PlQeq7SBe0O6WkSzpvKzZNa3R7ZNgr2tbsmKMkWVGi', 13, 'Syukri', 'Kurniawan', '085179816125', '', '2000-01-01', 'Sales', 'Business Development', 1, 1, '2026-10-21 16:22:49', 1, '2026-12-10 17:06:23', 1),
-	('USR-CDB3953F', 'lily.8thinktank@gmail.com', 0, 366, 2, '$2b$04$sulW08HFLt0wapwFTXUGienYWbzKjfsnFq36kzfT3f61Lro9SGVw2', 0, 'Lily', 'Support', '0', '', '2000-01-01', 'Division', 'Support', 1, 1, '2026-10-13 12:16:03', 1, '2026-10-13 12:17:45', 1),
-	('USR-CF53FDA6', 'iputri@8thinktank.com', 1, 0, 1, '$2b$04$qMYkYD3GBYj5a1VZG6jqvunoilFHL11mIY1BtRHgr5v4PkN4CIBQ.', 11, 'Indah Putri', 'Ratana', '082124338031', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-09 10:56:15', 1, '2026-12-10 17:06:23', 1),
-	('USR-D75CD0F1', 'dazzahra@8thinktank.com', 1, 0, 1, '$2b$04$hu77yKeGDGAFTtknqLJ3dee68B2lBCT58eRb0mwRRrgrCgFipX2gC', 13, 'Dini', 'Azzahra', '082140817617', '', '2000-01-01', 'Sales', 'Business Development', 1, 1, '2026-10-21 16:23:29', 1, '2026-12-10 17:06:23', 1),
-	('USR-DE378172', 'dhasibuan@8thinktank.com', 1, 0, 1, '$2b$04$8qFQNTrqPbYKr5OmvgzEQ.O./55xfUhdjtVavoL0OlYkHWIZo6Vge', 11, 'Deswinda', 'Hasibuan', '081396294698', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 11:25:45', 1, '2026-12-10 17:06:23', 1),
-	('USR-DE430887', 'lfivindah@8thinktank.com', 1, 0, 1, '$2b$04$hOhXierX3lJW1vmIft147ewufnvB.41i9OPbrPD5OBcFp..6LMHQi', 13, 'Liviana', 'Fivindah', '087893499595', '', '2000-01-01', 'Marketing', 'Demand Generation', 1, 1, '2026-10-21 16:24:28', 1, '2026-12-10 17:06:23', 1),
-	('USR-E3FA8A75', 'ifirmansyah@8thinktank.com', 1, 0, 1, '$2b$04$gPKAkSwGAlvZ4y8cW7AWceRQJFYlyjhXaewWnahaJs1NkAVHY07xu', 12, 'Ifan', 'Firmansyah', '082112047365', '', '2000-01-01', 'Acumatica', 'Technical', 1, 1, '2026-10-08 17:50:46', 1, '2026-12-10 17:06:23', 1),
-	('USR-F4ED7139', 'iindriani@8thinktank.com', 0, 0, 1, '$2b$04$QCPEa3Av9aXKS0XC9rXYYeLWXCu8VS5HecXnjBmWodCjEA0ZnxSXi', 1, 'Irma', 'Indriani', '0817792314', '', '2000-01-01', 'SAP B1', 'Team Leader', 1, 1, '2026-10-07 18:25:29', 1, '2026-12-10 17:06:26', 1),
-	('USR-F89F0289', 'dany.nugraha@aditya.co.id', 0, 364, 2, '$2b$04$KpvnIim.OseOKU9GaXjgLe9GLG7QvT1j7itJFi0txVQdgd6xhJ4OS', 0, 'Dany', 'Nugraha', '082130837774', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-09 15:53:44', 1, '2026-10-09 15:53:44', 1);
+INSERT INTO `user` (`id`, `email`, `annualLeave`, `attendanceGroupId`, `clientId`, `userTypeId`, `password`, `userAuthLevelId`, `firstName`, `lastName`, `phone`, `mobile`, `birthday`, `division`, `position`, `status`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
+	('IT-DEV', 'dev@crm.co.id', NULL, 1, 0, 1, '$2b$04$ZmIq4F7WXNp.KR5h.MzSze0Vie9jlujvy4TDXexgGpdrE/llyuQqm', 1, 'Felix', 'IT Support', '021000000', '081200000001', '1990-01-01', 'Support', 'IT Support', 1, 1, '2026-06-10 15:53:03', 1, '2026-12-10 17:06:23', 1),
+	('lily01', 'delete.1791372425194505919.lily@crm.co.id', NULL, 0, 0, 1, '$2b$04$v908jxWTFsRtWUDrGd1UfOuDG74Wkq2I3L/oPOzWxNy.JqkQJApYu', 1, 'Lily', '', '021000000', '081200000001', '1990-01-01', 'Acumatica', 'Support', 0, 0, '2026-06-10 15:53:03', 1, '2026-10-07 18:27:05', 1),
+	('USR-088FDE72', 'esuhendra@8thinktank.com', NULL, 1, 0, 1, '$2b$04$DKgYFo4jgcPKRqTXHMWtoucybAkBGxEkAYDmaqw08L.JDOougOYUy', 1, 'Edo', 'Suhendra', '081808880181', '', '2000-01-01', 'Management', 'Director', 1, 1, '2026-10-07 17:54:23', 1, '2026-12-10 17:06:23', 1),
+	('USR-217023A8', 'thinktanksolusindo8@gmail.com', NULL, 0, 359, 2, '$2b$04$/7JYdzCom3VflKxf5JIO1.wd3iieirkgEJnEDPZeedFRL3DHgUolC', 0, 'lily', NULL, '08989', NULL, '2000-01-01', 'Acumatica', 'support', 1, 1, '2026-10-09 16:08:35', 1, '2026-10-21 21:54:10', 0),
+	('USR-29FA6F6D', 'snapitupulu@8thinktank.com', NULL, 1, 0, 1, '$2b$04$vpC5Jgy6kVfObqBSfwVmXONZiRxKPnLi2RkUJchQJEcn0sQMkqreq', 11, 'Jefri', 'Napitupulu', '081293223453', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-08 17:48:55', 1, '2026-12-10 17:06:23', 1),
+	('USR-2D67873A', 'rsafitri@8thinktank.com', NULL, 1, 0, 1, '$2b$04$oINtwE2RhrnAqNJXYRqgjevLmJVfs6cxqJ9sOdZv8urtb61O2G1om', 11, 'Riska', 'Safitri', '085121365511', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-09 10:54:01', 1, '2026-12-10 17:06:23', 1),
+	('USR-41162CA3', 'npribawa@8thinktank.com', NULL, 1, 0, 1, '$2b$04$wwUir.qjflUEhKn8pnYm6uPKV/wHXxvYjbXCZSbU85oHanpQB2IC2', 12, 'Naily', 'Pribawa', '087872572331', '', '2000-01-01', 'Acumatica', 'Technical', 1, 1, '2026-10-09 11:01:52', 1, '2026-12-10 17:06:23', 1),
+	('USR-43EFE380', 'indoprima77@yahoo.co.id', NULL, 0, 362, 2, '$2b$04$o8foNO96oBfaEKIcI7YfbOkjlH.Pgo7lBLEma/GfOVip0.Ncs8Z5W', 0, 'Agus', NULL, '081289173587', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-09 16:03:59', 1, '2026-10-09 16:03:59', 1),
+	('USR-531EBE10', 'indra@dka.asia', NULL, 0, 368, 2, '$2b$04$eS1y7QH.vtI3HMXNK1xao.qP/ApWcgs8T/floD2KdjFBbyiVYkNXu', 0, 'Indra', 'Frestian', '+62 822-9880-2462', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-09 15:58:14', 1, '2026-10-09 15:58:14', 1),
+	('USR-5545284E', 'tammy@autochem.co.id', NULL, 0, 373, 2, '$2b$04$grjw/jJzh2VI2m5ZtXBVYO5FMs2Ljf0peS2WkSxvvgHTZ7YXu3Ak2', 0, 'Tammy', 'Ekaputra', '+62 899-8406-858', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-12 10:12:17', 1, '2026-10-12 10:12:17', 1),
+	('USR-58751EA8', 'nginting@8thinktank.com', NULL, 1, 0, 1, '$2b$04$fx0clziNpwtlRESOTNGEbe2DfCmlG9XFe7W7xiXUSX8zjwtS35Jw6', 11, 'Nina', 'Ginting', '082110293902', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 10:12:06', 1, '2026-12-10 17:06:23', 1),
+	('USR-5F6BA43A', 'purwaningrum@8thinktank.com', NULL, 1, 0, 1, '$2b$04$fFCZ/ANkYHt9OIsFmoWTduy3WtR0E8i3N2dBaN2tpJu74lFxibuJK', 11, 'purwaningrum', '', '08558368414', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 10:22:30', 1, '2026-12-10 17:06:23', 1),
+	('USR-7016F01D', 'lyustriana@8thinktank.com', NULL, 1, 0, 1, '$2b$04$mAu9OB.LBiPMxKFc4JJVg.leICdhvdM9Fg8hp6iSqQh3Zu2l0TsBS', 1, 'Lily', 'Yustriana', '08989278877', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-07 17:53:07', 1, '2026-12-10 17:06:23', 1),
+	('USR-71FB49CA', 'bseno@8thinktank.com', NULL, 0, 0, 1, '$2b$04$K5IYkP3E5IRTD1UAXWRFleRlKLYayCDUQdi2ImV8ReuKWfFR18HFO', 11, 'Bima', 'Seno', '087771998707', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-09 10:57:18', 1, '2026-12-10 17:14:24', 1),
+	('USR-7B115AB4', 'apurjanto@8thinktank.com', NULL, 0, 0, 1, '$2b$04$kXw6T6./oI4yVxkoS6PXr.DgD8qN0Pxj6hNwYPgD7tFSE1o4Wuiiu', 10, 'Andreas', 'Purjanto', '085781800880', '', '2000-01-01', 'Acumatica', 'Project Manager', 1, 1, '2026-10-08 17:45:01', 1, '2026-12-10 17:06:28', 1),
+	('USR-7EA102B2', 'riansusanto@imsindo.co.id', NULL, 0, 363, 2, '$2b$04$ZmIq4F7WXNp.KR5h.MzSze0Vie9jlujvy4TDXexgGpdrE/llyuQqm', 0, 'Rian', 'Susanto', '081295425604', '', '2000-01-01', 'Finance Accounting', 'Staff', 1, 1, '2026-10-09 15:46:17', 1, '2026-10-09 15:47:45', 1),
+	('USR-8C75C40D', 'dwidodo@8thinktank.com', NULL, 0, 0, 1, '$2b$04$1tLRaKo5H7.B8znl4jFR6eNeohnVPYCVGY6KV4TT.dZ9Ni/CuwDRS', 11, 'Dannya', 'Widodo', '082283991590', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 11:23:17', 1, '2026-12-10 17:14:24', 1),
+	('USR-8E03EDCA', 'Janty@8thinktank.com', NULL, 1, 0, 1, '$2b$04$PfYiXD.wsTAATjtHYLgzCeAyb/dkafCGq18evcoQ.Hk9qMXJwv5T2', 11, 'Janty', '', '082161077761', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-09 10:38:34', 1, '2026-12-10 17:06:23', 1),
+	('USR-91E0C169', 'nhermawati@8thinktank.com', NULL, 1, 0, 1, '$2b$04$L.Ck4qs9nqv1lGzfgwxct.StZ7ussTeG00JtWeXHS60H48MmCO4fS', 11, 'Novita', 'Hermawati', '081311080785', '', '2000-01-01', 'Acumatica', 'Consultant', 1, 1, '2026-10-09 10:58:26', 1, '2026-12-10 17:06:23', 1),
+	('USR-A870E023', 'tsuprayogi@8thinktank.com', NULL, 0, 0, 1, '$2b$04$2zwkgQ0Lun39jFRStw3HjeYO55FGo8190tIx1SRZx7ydti.ZVzQjm', 12, 'Terry', 'Suprayogi', '085282420185', '', '2000-01-01', 'SAP B1', 'Technical', 1, 1, '2026-10-09 11:27:27', 1, '2026-12-10 17:06:35', 1),
+	('USR-B6BD1C32', 'ijulis@8thinktank.com', NULL, 1, 0, 1, '$2b$04$.KhQLaiZ8vwSLmb/bcm5quQWSb.Z9BPvniCDv7sIr0NfKiDMl1GcW', 1, 'Irwan Julis', 'Kurniawan', '08881347370', '', '2000-01-01', 'Acumatica', 'Team Leader', 1, 1, '2026-10-07 18:24:32', 1, '2026-12-10 17:06:23', 1),
+	('USR-BDB9333A', 'autami@8thinktank.com', NULL, 1, 0, 1, '$2b$04$0oC2/36DkFQ1HbugqDqXA.CxvXlRg7LVP8SlbiviBu6Er9YEhhM2W', 11, 'Sarah Aulia', 'Utami', '085853368874', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-09 10:40:55', 1, '2026-12-10 17:06:23', 1),
+	('USR-C0439D73', 'ricky.rizaldi@car.co.id', NULL, 0, 360, 2, '$2b$04$daeXe5hW3WRHRIJX9qJpgusNkCwRXxOu7tPbnFLCpk2lBp2nQ7MZS', 0, 'Ricky', 'Rizaldi', '082110461911', NULL, '2000-01-01', 'Individual Digital System Inovatif Staff', 'Staff', 1, 1, '2026-10-09 11:45:53', 1, '2026-11-24 08:48:04', 1),
+	('USR-C0A58576', 'rahmat.muharam@romindo.net', NULL, 0, 361, 2, '$2b$04$63rErgkzaXps3aSM8vzmBeJEGUHOWihbBOVTreYEr8pDpGa0oaLDW', 0, 'Rahmat', 'Muharam', '0812923993', NULL, '2000-01-01', 'Information  Technology Division', 'IT Manager', 1, 1, '2026-10-09 12:09:27', 1, '2026-10-21 21:48:34', 0),
+	('USR-C1963646', 'asetiawan@8thinktank.com', NULL, 0, 0, 1, '$2b$04$e6s0RhCokJ8pJDRYehMhoOgXYjxIKnHhtpn0/RS4wpwSpqMGRBTNi', 12, 'Andri', 'Setiawan', '085777584667', '', '2000-01-01', 'SAP B1', 'Technical', 1, 1, '2026-10-09 11:24:36', 1, '2026-12-10 17:06:31', 1),
+	('USR-C95B6C3B', 'skurniawan@8thinktank.com', NULL, 1, 0, 1, '$2b$04$hPy6FMjE1K.PlQeq7SBe0O6WkSzpvKzZNa3R7ZNgr2tbsmKMkWVGi', 13, 'Syukri', 'Kurniawan', '085179816125', '', '2000-01-01', 'Sales', 'Business Development', 1, 1, '2026-10-21 16:22:49', 1, '2026-12-10 17:06:23', 1),
+	('USR-CDB3953F', 'lily.8thinktank@gmail.com', NULL, 0, 366, 2, '$2b$04$sulW08HFLt0wapwFTXUGienYWbzKjfsnFq36kzfT3f61Lro9SGVw2', 0, 'Lily', 'Support', '0', '', '2000-01-01', 'Division', 'Support', 1, 1, '2026-10-13 12:16:03', 1, '2026-10-13 12:17:45', 1),
+	('USR-CF53FDA6', 'iputri@8thinktank.com', NULL, 1, 0, 1, '$2b$04$qMYkYD3GBYj5a1VZG6jqvunoilFHL11mIY1BtRHgr5v4PkN4CIBQ.', 11, 'Indah Putri', 'Ratana', '082124338031', '', '2000-01-01', 'Acumatica', 'Support', 1, 1, '2026-10-09 10:56:15', 1, '2026-12-10 17:06:23', 1),
+	('USR-D75CD0F1', 'dazzahra@8thinktank.com', NULL, 1, 0, 1, '$2b$04$hu77yKeGDGAFTtknqLJ3dee68B2lBCT58eRb0mwRRrgrCgFipX2gC', 13, 'Dini', 'Azzahra', '082140817617', '', '2000-01-01', 'Sales', 'Business Development', 1, 1, '2026-10-21 16:23:29', 1, '2026-12-10 17:06:23', 1),
+	('USR-DE378172', 'dhasibuan@8thinktank.com', NULL, 1, 0, 1, '$2b$04$8qFQNTrqPbYKr5OmvgzEQ.O./55xfUhdjtVavoL0OlYkHWIZo6Vge', 11, 'Deswinda', 'Hasibuan', '081396294698', '', '2000-01-01', 'SAP B1', 'Consultant', 1, 1, '2026-10-09 11:25:45', 1, '2026-12-10 17:06:23', 1),
+	('USR-DE430887', 'lfivindah@8thinktank.com', NULL, 1, 0, 1, '$2b$04$hOhXierX3lJW1vmIft147ewufnvB.41i9OPbrPD5OBcFp..6LMHQi', 13, 'Liviana', 'Fivindah', '087893499595', '', '2000-01-01', 'Marketing', 'Demand Generation', 1, 1, '2026-10-21 16:24:28', 1, '2026-12-10 17:06:23', 1),
+	('USR-E3FA8A75', 'ifirmansyah@8thinktank.com', NULL, 1, 0, 1, '$2b$04$gPKAkSwGAlvZ4y8cW7AWceRQJFYlyjhXaewWnahaJs1NkAVHY07xu', 12, 'Ifan', 'Firmansyah', '082112047365', '', '2000-01-01', 'Acumatica', 'Technical', 1, 1, '2026-10-08 17:50:46', 1, '2026-12-10 17:06:23', 1),
+	('USR-F4ED7139', 'iindriani@8thinktank.com', NULL, 0, 0, 1, '$2b$04$QCPEa3Av9aXKS0XC9rXYYeLWXCu8VS5HecXnjBmWodCjEA0ZnxSXi', 1, 'Irma', 'Indriani', '0817792314', '', '2000-01-01', 'SAP B1', 'Team Leader', 1, 1, '2026-10-07 18:25:29', 1, '2026-12-10 17:06:26', 1),
+	('USR-F89F0289', 'dany.nugraha@aditya.co.id', NULL, 0, 364, 2, '$2b$04$KpvnIim.OseOKU9GaXjgLe9GLG7QvT1j7itJFi0txVQdgd6xhJ4OS', 0, 'Dany', 'Nugraha', '082130837774', NULL, '2000-01-01', 'IT', 'Staff', 1, 1, '2026-10-09 15:53:44', 1, '2026-10-09 15:53:44', 1);
 
 -- Dumping structure for table thinktank-ticket.user_access_right
 CREATE TABLE IF NOT EXISTS `user_access_right` (
@@ -4065,9 +4114,9 @@ CREATE TABLE IF NOT EXISTS `user_login_history` (
   `updateDate` datetime NOT NULL DEFAULT '2025-01-01 00:00:00',
   `updateBy` varchar(250) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE=InnoDB AUTO_INCREMENT=267 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=270 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
--- Dumping data for table thinktank-ticket.user_login_history: ~208 rows (approximately)
+-- Dumping data for table thinktank-ticket.user_login_history: ~199 rows (approximately)
 INSERT INTO `user_login_history` (`id`, `userId`, `loginTime`, `ipAddress`, `userAgent`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	(59, 'IT-DEV', '2026-10-07 17:01:07', '111.95.6.91', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
 	(60, 'IT-DEV', '2026-10-07 17:01:29', '111.95.6.91', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
@@ -4276,7 +4325,10 @@ INSERT INTO `user_login_history` (`id`, `userId`, `loginTime`, `ipAddress`, `use
 	(263, 'USR-7EA102B2', '2026-12-09 14:35:55', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
 	(264, 'USR-CDB3953F', '2026-12-09 14:36:06', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
 	(265, 'IT-DEV', '2026-12-09 14:36:23', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
-	(266, 'IT-DEV', '2026-12-10 13:38:45', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', '');
+	(266, 'IT-DEV', '2026-12-10 13:38:45', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
+	(267, 'IT-DEV', '2026-12-16 15:11:21', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
+	(268, 'IT-DEV', '2026-12-18 17:44:54', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', ''),
+	(269, 'IT-DEV', '2026-12-18 17:47:55', '::1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', 1, '2025-01-01 00:00:00', '', '2025-01-01 00:00:00', '');
 
 -- Dumping structure for table thinktank-ticket.user_product
 CREATE TABLE IF NOT EXISTS `user_product` (
@@ -4363,16 +4415,6 @@ CREATE TABLE IF NOT EXISTS `user_type` (
 INSERT INTO `user_type` (`id`, `name`, `status`, `presence`, `inputDate`, `inputBy`, `updateDate`, `updateBy`) VALUES
 	(1, 'Internal', 1, 1, '2025-01-01 00:00:00', '1', '2025-01-01 00:00:00', '1'),
 	(2, 'External', 1, 1, '2025-01-01 00:00:00', '1', '2025-01-01 00:00:00', '1');
-
--- Dumping structure for view thinktank-ticket.vleavebalance
--- Creating temporary table to overcome VIEW dependency errors
-CREATE TABLE `vleavebalance` 
-);
-
--- Removing temporary table and create final VIEW structure
-DROP TABLE IF EXISTS `vleavebalance`;
-CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `vleavebalance` AS select `thinktank-ticket`.`leavebalanceledger`.`userId` AS `userId`,`thinktank-ticket`.`leavebalanceledger`.`leaveTypeId` AS `leaveTypeId`,`thinktank-ticket`.`leavebalanceledger`.`periodYear` AS `periodYear`,sum(case when `thinktank-ticket`.`leavebalanceledger`.`entryType` in (1,4) then `thinktank-ticket`.`leavebalanceledger`.`amount` else 0 end) AS `granted`,-sum(case when `thinktank-ticket`.`leavebalanceledger`.`entryType` in (2,6) then `thinktank-ticket`.`leavebalanceledger`.`amount` else 0 end) AS `used`,sum(`thinktank-ticket`.`leavebalanceledger`.`amount`) AS `balance` from `leavebalanceledger` group by `thinktank-ticket`.`leavebalanceledger`.`userId`,`thinktank-ticket`.`leavebalanceledger`.`leaveTypeId`,`thinktank-ticket`.`leavebalanceledger`.`periodYear`
-;
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;

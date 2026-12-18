@@ -63,8 +63,10 @@ const holidayRoutes = require('./modules/holiday/holiday.route');
 // Warning attendance (tabel `attendance_warning`) — dibaca admin, diisi app mobile (nyusul).
 const attendanceWarningRoutes = require('./modules/attendance-warning/attendance-warning.route');
 const globalSettingRoutes = require('./modules/global-setting/global-setting.route');
-// Leave request (tabel `leave_request`) — list + detail, read-only.
+// Leave request (tabel `leave_request`) — list + detail + create + approve/reject.
 const leaveRequestRoutes = require('./modules/leave-request/leave-request.route');
+// Saldo cuti (tabel `leave_balance_ledger`) — baca saldo per user/tahun.
+const leaveBalanceRoutes = require('./modules/leave-balance/leave-balance.route');
 const errorHandler = require('./middlewares/errorHandler');
 const { testConnection } = require('./config/db');
 const path = require('path'); 
@@ -127,6 +129,7 @@ app.use(`${PREFIX_SERVER}/holiday`, holidayRoutes);
 app.use(`${PREFIX_SERVER}/attendance-warning`, attendanceWarningRoutes);
 app.use(`${PREFIX_SERVER}/global-setting`, globalSettingRoutes);
 app.use(`${PREFIX_SERVER}/leave-request`, leaveRequestRoutes);
+app.use(`${PREFIX_SERVER}/leave-balance`, leaveBalanceRoutes);
 app.use(`${PREFIX_SERVER}/home`, homeRoutes);
 
 

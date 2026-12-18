@@ -1,0 +1,2 @@
+ALTER TABLE `user`
+	ADD COLUMN `annualLeave` TINYINT NULL DEFAULT NULL AFTER `email`;
