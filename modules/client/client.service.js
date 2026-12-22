@@ -17,6 +17,15 @@ function validateStatus(value) {
   }
 }
 
+// Validasi flag boolean (0 / 1) untuk kolom TINYINT(1)
+function validateFlag(value, fieldName) {
+  if (![0, 1].includes(value)) {
+    const error = new Error(`${fieldName} must be 0 or 1`);
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
 function buildDeletedEmail(email, userId) {
   const randomPart = `${Date.now()}${Math.floor(Math.random() * 1000000)}`;
   const source = String(email || '').trim() || `${userId || 'user'}@deleted.local`;
@@ -139,15 +148,17 @@ async function createClient(payload) {
 
   const industryId = parseNumeric(payload.IndustryId, 0);
   const status = parseNumeric(payload.status, 1);
+  const showTicketBalance = parseNumeric(payload.showTicketBalance, 0);
 
   validateStatus(status);
+  validateFlag(showTicketBalance, 'showTicketBalance');
 
   const [result] = await pool.execute(
     `
-      INSERT INTO client (code, name, address, IndustryId, status, presence, inputDate, inputBy, updateDate, updateBy)
-      VALUES (?, ?, ?, ?, ?, 1, NOW(), 1, NOW(), 1)
+      INSERT INTO client (code, name, address, IndustryId, status, showTicketBalance, presence, inputDate, inputBy, updateDate, updateBy)
+      VALUES (?, ?, ?, ?, ?, ?, 1, NOW(), 1, NOW(), 1)
     `,
-    [payload.code, payload.name, payload.address, industryId, status]
+    [payload.code, payload.name, payload.address, industryId, status, showTicketBalance]
   );
 
   return getClientDetail(result.insertId);
@@ -185,6 +196,14 @@ async function updateClient(id, payload, actorId) {
     fields.push('status = ?');
     params.push(status); 
   }
+
+  if (payload.showTicketBalance !== undefined) {
+    const showTicketBalance = Number(payload.showTicketBalance);
+    validateFlag(showTicketBalance, 'showTicketBalance');
+    fields.push('showTicketBalance = ?');
+    params.push(showTicketBalance);
+  }
+
 
   if (!fields.length) {
     const error = new Error('No valid fields provided');

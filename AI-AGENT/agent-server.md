@@ -1,7 +1,7 @@
 # Agent: Server Builder — Thinktank Ticketing System
 
 > 📌 **Dokumen ini adalah sumber kebenaran (single source of truth) untuk backend.**
-> Terakhir di-sync dengan kode: **10 Desember 2026** (rich content Task via Editor.js; Client Portal API `modules-clients` incl. project report, project template, draft project/task, attendance, checklist, home dashboard; verification scoped ke project team; **master data attendance_*** — group, member, schedule, period, reason — 5 modul CRUD terpisah; **leave request** `modules/leave-request` — list/detail + approve/reject).
+> Terakhir di-sync dengan kode: **22 Desember 2026** (rich content Task via Editor.js; Client Portal API `modules-clients` incl. project report, project template, draft project/task, attendance, checklist, home dashboard; **flag client `showTicketBalance`** — editable di `modules/client` + dipakai gate card Ticket Balance di client portal; verification scoped ke project team; **master data attendance_*** — group, member, schedule, period, reason — 5 modul CRUD terpisah; **leave request** `modules/leave-request` — list/detail + approve/reject).
 > Jika ada perubahan kode, dokumen ini **wajib** di-update pada sesi yang sama.
 
 ---
@@ -1464,7 +1464,7 @@ Struktur **identik** dengan Case di atas, hanya `ticketTypeId = 3`.
 | Method | Endpoint | Keterangan |
 |---|---|---|
 | GET | `/api/client-portal/projects` | Project milik client (`presence = 1` + `INNER JOIN project_contact`), filter `status`, `keyword` (id/name/client name). Response menyertakan `ticketBalance` per project + member internal (`project_users`) |
-| GET | `/api/client-portal/projects/detail/:id` | Detail project (cek `canClientAccessProject` → `403`) |
+| GET | `/api/client-portal/projects/detail/:id` | Detail project (cek `canClientAccessProject` → `403`); menyertakan `showTicketBalance` milik client (`LEFT JOIN client`) untuk gate card Ticket Balance di portal |
 | GET | `/api/client-portal/projects/:id` | **Alias** detail — didaftarkan setelah `detail/:id`, perilaku sama |
 | GET | `/api/client-portal/projects/:id/report/cases` | Report case project (`ticketTypeId = 2`) untuk halaman Generate Project Report client portal. Cek `canClientAccessProject` → `403`; filter `startDate`/`endDate` (`t.submitDate`); response `{ cases, summary }` — query dipakai ulang dari `modules/project/project.service` (`caseReport`, `caseReportSummary`) |
 
@@ -1488,6 +1488,7 @@ Struktur **identik** dengan Case di atas, hanya `ticketTypeId = 3`.
 
 > `projectId` divalidasi `assertProjectId` (400 bila kosong) dan **wajib** lolos `canClientAccessProject` (403).
 > Kolom `balance` dihitung di JavaScript (running sum dari `ticketIn - ticketOut`), bukan dari DB — `0 as balance` di SQL hanya placeholder.
+> ⚠️ **Gate `showTicketBalance`**: setelah lolos `canClientAccessProject`, controller memanggil `canClientSeeTicketBalance(projectId)` (`project` inner join `client`, `p.clientId` bukan `''`/`'0'`, `c.showTicketBalance = 1`). Bila gagal, response tetap `success` dengan `data: []` (card Ticket Balance di `ng18-client` memang disembunyikan untuk kondisi ini). `canClientSeeTicketBalance` diekspor dari `ticket-balance.service.js`.
 
 ### Rating — Client Portal (`modules-clients/rating`)
 | Method | Endpoint | Keterangan |

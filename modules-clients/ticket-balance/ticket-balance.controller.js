@@ -13,6 +13,14 @@ async function listByProject(req, res, next) {
       throw error;
     }
 
+    // Card Ticket Balance di project-detail hanya boleh tampil untuk project
+    // yang punya clientId terdaftar + client.showTicketBalance = 1; bila tidak,
+    // data tidak dikirim (response tetap sukses dengan list kosong).
+    const canSeeBalance = await ticketBalanceService.canClientSeeTicketBalance(projectId);
+    if (!canSeeBalance) {
+      return res.json(success('Ticket balance list fetched', []));
+    }
+
     const data = await ticketBalanceService.listByProject(projectId);
     return res.json(success('Ticket balance list fetched', data));
   } catch (error) {

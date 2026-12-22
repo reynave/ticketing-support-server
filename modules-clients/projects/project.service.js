@@ -75,12 +75,19 @@ async function listProjectsForClient(filters = {}) {
   return rows;
 }
 
+/**
+ * Detail project untuk client portal.
+ * `showTicketBalance` (dari tabel client) dipakai `project-detail` di
+ * ng18-client untuk memutuskan card Ticket Balance boleh tampil atau tidak:
+ * project wajib punya `clientId` terdaftar dan `client.showTicketBalance = 1`.
+ */
 async function getProjectDetail(id) {
   const [rows] = await pool.execute(
     `
       SELECT
         p.*,
         c.name AS clientName,
+        c.showTicketBalance,
         pt.name AS projectTypeName,
         pb.name AS projectBilleableName,
         pr.name AS productName,

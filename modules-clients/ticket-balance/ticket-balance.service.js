@@ -24,6 +24,30 @@ async function canClientAccessProject(projectId, userId) {
   return rows.length > 0;
 }
 
+/**
+ * Cek apakah mutasi ticket balance project boleh dibaca client portal.
+ * Syarat: project punya `clientId` terdaftar (bukan '0'/kosong) dan
+ * `client.showTicketBalance = 1` (flag diatur dari admin `ng18`).
+ */
+async function canClientSeeTicketBalance(projectId) {
+  const normalizedProjectId = assertProjectId(projectId);
+
+  const [rows] = await pool.execute(
+    `
+      SELECT 1
+      FROM project p
+      INNER JOIN client c ON c.id = p.clientId
+      WHERE p.id = ? AND p.presence = 1
+        AND p.clientId IS NOT NULL AND p.clientId <> '' AND p.clientId <> '0'
+        AND c.showTicketBalance = 1
+      LIMIT 1
+    `,
+    [normalizedProjectId]
+  );
+
+  return rows.length > 0;
+}
+
 async function listByProject(projectId) {
   const normalizedProjectId = assertProjectId(projectId);
 
@@ -52,5 +76,6 @@ async function listByProject(projectId) {
 
 module.exports = {
   canClientAccessProject,
+  canClientSeeTicketBalance,
   listByProject,
 };
