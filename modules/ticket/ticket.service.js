@@ -475,6 +475,11 @@ async function createTicketLog(payload, files = [], req,submitBy) {
 async function updateTicket(id, payload, submitBy) {
   const fields = [];
 
+  // Module (productChildId) hanya boleh diubah bila ticket belum terhubung
+  // ke issue/case, yaitu issueNo masih kosong ('' / NULL).
+  const hasProductChildId =
+    payload.productChildId !== undefined && payload.productChildId !== null;
+
   const q = `
  
   UPDATE ticket
@@ -487,6 +492,7 @@ async function updateTicket(id, payload, submitBy) {
     taskSolution = ?,
     title = ?,
     ticketCategoryId = ?,
+    ${hasProductChildId ? "productChildId = IF(issueNo IS NULL OR TRIM(issueNo) = '', ?, productChildId)," : ''}
     updateDate = NOW(),
     updateBy = ?
   WHERE id = ? AND presence = 1
@@ -501,6 +507,7 @@ async function updateTicket(id, payload, submitBy) {
     String(payload.taskSolution || '').trim(),
     String(payload.title || '').trim(),
     payload.ticketCategoryId,
+    ...(hasProductChildId ? [String(payload.productChildId || '').trim()] : []),
     submitBy,
     id,
   ]; 
